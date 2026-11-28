@@ -45,3 +45,11 @@ def grant_broad_access():
             os.chmod(path, 0o622 if write else 0o644)
 
     return grant
+
+
+@pytest.fixture(autouse=True)
+def _machine_key_engine(monkeypatch):
+    """Install the reference anchor function while the engine wheel does not export it."""
+    from engine_reference import install
+
+    install(monkeypatch)

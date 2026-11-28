@@ -9,7 +9,7 @@ description: >-
 
 ## Inspect a host
 
-`tm_system_get_info`, `tm_system_discover_services`, `tm_system_analyze_logs` (`log_paths`, `patterns`) and `tm_system_network_topology` take `remote_host` and only read.
+`tm_system_get_info`, `tm_system_get_hardware` (`credential_ref`, `username`; the hardware facts in the `inventory-probe-system/v1` shape), `tm_system_discover_services`, `tm_system_analyze_logs` (`log_paths`, `patterns`) and `tm_system_network_topology` take `remote_host` and only read.
 
 ## Track an operation
 

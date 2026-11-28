@@ -51,6 +51,7 @@ from tunnel_manager.models import HostConfig
 from tunnel_manager.operation_manager import operation_manager
 from tunnel_manager.routed import call_routed
 from tunnel_manager.security_auditor import SecurityAuditor
+from tunnel_manager.hardware_probe import HardwareOutputUnrecognized
 from tunnel_manager.system_intelligence import SystemIntelligence
 from tunnel_manager.tunnel_manager import (
     HostManager,
@@ -4730,8 +4731,25 @@ async def _tm_system_network_topology(
     )
 
 
+async def _tm_system_get_hardware(
+    intelligence, remote_host: str, log_paths: list, patterns: list
+) -> dict:
+    """``tm_system`` ``get_hardware``: the ``inventory-probe-system/v1`` payload."""
+    try:
+        result = await run_blocking(intelligence.get_hardware_inventory)
+    except HardwareOutputUnrecognized as exc:
+        return ResponseBuilder.build(
+            502,
+            "Hardware output not recognized",
+            {"host": remote_host, "code": exc.code, "command": exc.command},
+            errors=[str(exc)],
+        )
+    return ResponseBuilder.build(200, "Hardware inventory retrieved", result)
+
+
 _TM_SYSTEM_ACTIONS = {
     "get_info": _tm_system_get_info,
+    "get_hardware": _tm_system_get_hardware,
     "discover_services": _tm_system_discover_services,
     "analyze_logs": _tm_system_analyze_logs,
     "network_topology": _tm_system_network_topology,
@@ -4749,7 +4767,7 @@ async def _tm_system_dispatch(
             f"Unknown action: {action}",
             {"action": action},
             errors=[
-                "Valid: get_info, discover_services, analyze_logs, network_topology"
+                "Valid: get_info, get_hardware, discover_services, analyze_logs, network_topology"
             ],
         )
     return await handler(intelligence, remote_host, log_paths, patterns)
@@ -4760,7 +4778,7 @@ def register_system_tools(mcp: FastMCP):
 
     async def _tm_system_routed(
         action: str = Field(
-            description="Action: 'get_info', 'discover_services', 'analyze_logs', 'network_topology'"
+            description="Action: 'get_info', 'get_hardware', 'discover_services', 'analyze_logs', 'network_topology'"
         ),
         remote_host: str = Field(description="Remote host."),
         username: str = Field(default="", description="SSH username."),
@@ -4779,7 +4797,13 @@ def register_system_tools(mcp: FastMCP):
         """Remote system intelligence via SSH."""
         resolved = resolve_action(
             action,
-            ["get_info", "discover_services", "analyze_logs", "network_topology"],
+            [
+                "get_info",
+                "get_hardware",
+                "discover_services",
+                "analyze_logs",
+                "network_topology",
+            ],
             service="tunnel-manager",
         )
         if isinstance(resolved, dict):
@@ -4814,6 +4838,41 @@ def register_system_tools(mcp: FastMCP):
                 {"host": remote_host},
                 describe_error(e),
             )
+
+    @mcp.tool(
+        name="tm_system_get_hardware",
+        description=(
+            "Get hardware (tm_system). Read-only hardware facts of a remote host over SSH, "
+            "in the inventory-probe-system/v1 shape."
+        ),
+        tags={"system", "granular", "gated", "split-action", "system_intelligence"},
+        annotations={
+            "title": "Get Hardware",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+    )
+    async def tm_system_get_hardware(
+        remote_host: str = Field(description="Remote host."),
+        credential_ref: str = Field(
+            default="", description="Runtime secret reference for the SSH password."
+        ),
+        username: str = Field(default="", description="SSH username."),
+        ctx: Context = Field(description="MCP context.", default=None),
+    ) -> dict:
+        """Get hardware (one operation of tm_system)."""
+        return await call_routed(
+            _tm_system_routed,
+            "get_hardware",
+            {
+                "remote_host": remote_host,
+                "username": username,
+                "password_ref": credential_ref,
+                "ctx": ctx,
+            },
+        )
 
     @mcp.tool(
         name="tm_system_get_info",

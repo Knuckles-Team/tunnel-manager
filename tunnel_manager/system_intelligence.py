@@ -19,6 +19,7 @@ from tunnel_manager.advanced_file_manager import (
     _remote_path,
     _search_pattern,
 )
+from tunnel_manager import hardware_probe as hw
 from tunnel_manager.connection_security import ConnectionPolicyError
 from tunnel_manager.tunnel_manager import Tunnel
 
@@ -91,6 +92,80 @@ class SystemIntelligence:
         if isinstance(result, (tuple, list)) and len(result) == 3:
             return str(result[0]), str(result[1]), int(result[2])
         raise ConnectionPolicyError("Managed remote command failed")
+
+    def _read(self, command: str) -> str | None:
+        """Output of one fixed read-only command, or ``None`` when it did not succeed."""
+        stdout, _stderr, exit_code = self._run(command)
+        return stdout if exit_code == 0 else None
+
+    def _require(self, command: str) -> str:
+        output = self._read(command)
+        if output is None:
+            raise hw.HardwareOutputUnrecognized(command, "the command did not succeed")
+        return output
+
+    def get_hardware_inventory(self) -> dict:
+        """Hardware facts of the host in the ``inventory-probe-system/v1`` shape.
+
+        Runs only the fixed read-only commands of ``tunnel_manager.hardware_probe``; none takes
+        caller input. A host that cannot be connected returns ``{schema, reachable: false}``.
+        A command whose output is in no known shape raises ``HardwareOutputUnrecognized``.
+        """
+        try:
+            self.tunnel.connect()
+        except (PermissionError, ConnectionPolicyError):
+            raise
+        except Exception as exc:  # noqa: BLE001 - any transport failure is "unreachable"
+            self.logger.warning("hardware probe: unreachable (%s)", type(exc).__name__)
+            return {"schema": hw.SCHEMA, "reachable": False}
+        system = hw.parse_dmi(
+            {name: self._read(f"cat /sys/class/dmi/id/{name}") for name in hw.DMI_FILES}
+        )
+        os_info = hw.parse_os(
+            self._require(hw.CMD_OS_RELEASE),
+            self._require(hw.CMD_KERNEL),
+            self._require(hw.CMD_ARCH),
+        )
+        interfaces = [self._interface(name) for name in hw.physical_interfaces(self._require(hw.CMD_LIST_NET))]
+        bonds = [
+            hw.parse_bond(name, self._require(f"cat /proc/net/bonding/{name}"))
+            for name in self._bond_names()
+        ]
+        interfaces = [i for i in interfaces if i["name"] not in {b["name"] for b in bonds}]
+        accelerators = hw.parse_pci_accelerators(self._read(hw.CMD_LSPCI) or "")
+        nvidia = self._read(hw.CMD_NVIDIA)
+        if nvidia:
+            accelerators = hw.merge_nvidia(accelerators, nvidia)
+        dmidecode = self._read(hw.CMD_DMIDECODE)
+        return {
+            "schema": hw.SCHEMA,
+            "reachable": True,
+            "system": system,
+            "os": os_info,
+            "processors": hw.parse_processors(self._require(hw.CMD_LSCPU)),
+            "memory_modules": hw.parse_memory_modules(dmidecode) if dmidecode else [],
+            "memory_total_bytes": hw.parse_memory_total(self._require(hw.CMD_MEMINFO)),
+            "storage_devices": hw.parse_storage(self._require(hw.CMD_LSBLK)),
+            "network_interfaces": interfaces,
+            "network_bonds": bonds,
+            "accelerators": accelerators,
+        }
+
+    def _bond_names(self) -> list[str]:
+        names = (self._read(hw.CMD_BONDS) or "").split()
+        for name in names:
+            if not hw.INTERFACE_NAME.match(name):
+                raise hw.HardwareOutputUnrecognized(hw.CMD_BONDS, f"bond name {name!r} is not plain")
+        return names
+
+    def _interface(self, name: str) -> dict:
+        base = f"cat /sys/class/net/{name}"
+        return hw.parse_interface(
+            name,
+            self._read(f"{base}/address"),
+            self._read(f"{base}/speed"),
+            self._require(f"{base}/operstate"),
+        )
 
     def get_system_info(self) -> dict:
         """

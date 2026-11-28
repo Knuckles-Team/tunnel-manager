@@ -411,6 +411,7 @@ def _arguments(paths: dict[str, str]) -> dict[str, dict[str, Any]]:
         "tm_operation_get_metrics": {},
         "tm_operation_list_sessions": {},
         "tm_system_get_info": dict(system),
+        "tm_system_get_hardware": dict(system),
         "tm_system_discover_services": dict(system),
         "tm_system_analyze_logs": {
             **system,

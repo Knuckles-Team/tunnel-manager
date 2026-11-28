@@ -12,6 +12,7 @@ import logging
 from typing import Any
 
 from scion_sdk.connector_identity import connector_name
+from scion_sdk.machine import MachineKeyRefused, observes_machine
 from scion_sdk.ingest import (
     ChangeSet,
     Document,
@@ -107,6 +108,34 @@ def _host_to_dict(host: Any) -> dict[str, Any]:
     return {}
 
 
+def _observed_machine_links(
+    host_id: str, alias: str, hostname: Any
+) -> list[dict[str, Any]]:
+    """``observes`` links from a host record to the machine keys it holds.
+
+    The alias is a host key. The ``hostname`` field is a second one when it differs from the
+    alias. A key the engine refuses (malformed or a placeholder) skips that one link and keeps
+    the record.
+    """
+    keys = [alias]
+    if isinstance(hostname, str) and hostname.strip() and hostname != alias:
+        keys.append(hostname)
+    links: list[dict[str, Any]] = []
+    for key in keys:
+        try:
+            link = observes_machine(host_id, "host", key)
+        except MachineKeyRefused:
+            continue
+        links.append(
+            {
+                "source": link.source,
+                "target": link.target,
+                "relationship": link.relationship,
+            }
+        )
+    return links
+
+
 async def ingest_hosts(
     hosts: dict[str, Any],
     *,
@@ -147,6 +176,7 @@ async def ingest_hosts(
                 "externalToolId": alias,
             }
         )
+        relationships.extend(_observed_machine_links(host_id, alias, h.get("hostname")))
         if group_id:
             relationships.append(
                 {"source": host_id, "target": group_id, "relationship": "inGroup"}

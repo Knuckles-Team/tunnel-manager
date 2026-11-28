@@ -895,6 +895,20 @@ CONTRACTS = (
                 ),
             ),
             ToolStep(
+                tool="tm_system_get_hardware",
+                params=("remote_host", "credential_ref", "username"),
+                result=("system", "processors", "storage_devices", "network_interfaces"),
+                refusals=(
+                    Refusal(
+                        "ACCESS_DENIED", "the credential lacks access to the operation"
+                    ),
+                    Refusal(
+                        "HARDWARE_OUTPUT_UNRECOGNIZED",
+                        "a hardware command answered in a shape the parser does not know",
+                    ),
+                ),
+            ),
+            ToolStep(
                 tool="tm_system_discover_services",
                 params=(
                     "remote_host",
@@ -1389,6 +1403,7 @@ LINKS = (
         task="inspect-host",
         tools=(
             "tm_system_get_info",
+            "tm_system_get_hardware",
             "tm_system_discover_services",
             "tm_system_analyze_logs",
             "tm_system_network_topology",
