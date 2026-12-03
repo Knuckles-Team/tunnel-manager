@@ -14,9 +14,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from scion_sdk.ingest import IngestError, KnowledgeIngest
+from scion_sdk.ingest import AcceptedContract, IngestError, KnowledgeIngest
 
 from tunnel_manager.kg_ingest import (
+    CONTRACT,
     ingest_documents,
     ingest_entities,
     ingest_hosts,
@@ -27,6 +28,9 @@ from tunnel_manager.models import HostConfig
 class _FakeTransport:
     def __init__(self) -> None:
         self.requests: list[Any] = []
+
+    async def accepted_contract(self, _connector: str) -> AcceptedContract:
+        return AcceptedContract(CONTRACT.digest)
 
     async def source_status(self, connector: str, stream: str):  # noqa: V107
         return SimpleNamespace(
@@ -89,15 +93,15 @@ async def test_ingest_hosts_maps_host_group_and_key(ingest):
     request = transport.requests[0]
     by_id = _by_id(request)
     host = by_id["tunnel:host:app-node"]
-    assert host.mapping_reference.endswith("/Host")
+    assert host.mapping_reference.endswith("#Host")
     # the SDK's PersistencePrivacyGuard redacts IP-shaped values.
     assert host.payload["hostname"] == "[REDACTED_LOCATION]"
     assert host.payload["sshUser"] == "operator"
     assert host.payload["sshPort"] == 22
     assert host.payload["identityFile"] == "~/.ssh/id_shared"
     assert host.payload["externalToolId"] == "app-node"
-    assert by_id["tunnel:group:example-fleet"].mapping_reference.endswith("/HostGroup")
-    assert by_id["tunnel:sshkey:~/.ssh/id_shared"].mapping_reference.endswith("/SshKey")
+    assert by_id["tunnel:group:example-fleet"].mapping_reference.endswith("#HostGroup")
+    assert by_id["tunnel:sshkey:~/.ssh/id_shared"].mapping_reference.endswith("#SshKey")
     edge_types = {
         (
             rel.source.record_id,
@@ -155,7 +159,7 @@ async def test_ingest_documents_tags_document_type(ingest):
     )
     assert res == {"nodes": 1, "edges": 0}
     record = _by_id(transport.requests[0])["d1"]
-    assert record.mapping_reference.endswith("/Document")
+    assert record.mapping_reference.endswith("#Document")
     assert record.payload["text"] == "audit report"
 
 

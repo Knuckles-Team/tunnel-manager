@@ -21,8 +21,14 @@ def _call_connectors(path: Path) -> list[str]:
             node.func, "id", getattr(node.func, "attr", "")
         ) in {
             "IngestBinding",
+            "bind",
             "ConnectorContent",
         }:
+            names += [
+                str(a.value)
+                for a in node.args[:1]
+                if isinstance(a, ast.Constant) and isinstance(a.value, str)
+            ]
             names += [
                 str(k.value.value)
                 for k in node.keywords

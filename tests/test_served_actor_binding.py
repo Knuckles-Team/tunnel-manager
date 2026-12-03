@@ -20,8 +20,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 import uvicorn
 from fastmcp import Client
+from fastmcp.exceptions import ToolError
 from fastmcp.server.auth.providers.jwt import RSAKeyPair
-from mcp.shared.exceptions import MCPError
 from scion_sdk.connector import build_server
 from scion_sdk.identity import ANONYMOUS_ACTOR, ActorContext, ActorType, use_actor
 
@@ -169,7 +169,6 @@ async def test_authenticated_http_lists_the_entitled_aliases() -> None:
                 "tunnel_manager_get_host", {"alias": "edge"}
             )
             assert allowed.data["hostname"] == "edge.example.com"
-            with pytest.raises(MCPError) as denied:
+            with pytest.raises(ToolError) as denied:
                 await client.call_tool("tunnel_manager_get_host", {"alias": "prod-b"})
-    assert denied.value.code == -32000
-    assert "not entitled to ssh:prod-b" in denied.value.message
+    assert "not entitled to ssh:prod-b" in str(denied.value)
