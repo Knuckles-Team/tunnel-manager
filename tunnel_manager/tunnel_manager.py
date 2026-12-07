@@ -882,6 +882,29 @@ class HostManager:
         else:
             self.logger.warning("Inventory host was not found")
 
+    def update_host_identity(self, alias: str, identity_file: str) -> None:
+        """Point an alias's identity at its rotated key (R007).
+
+        Writes through the same atomic rules as add/remove (R004): the
+        in-memory entry is restored when the save fails, so a read-only or
+        bad-mount inventory never leaves the alias pointing at a key that
+        was not persisted — no manual client update remains.
+        """
+        previous = self.hosts.get(alias, _MISSING_HOST)
+        if previous is _MISSING_HOST:
+            self.logger.warning("Inventory host was not found")
+            return
+        entry = dict(previous)
+        entry["identity_file"] = identity_file
+        entry["key_path"] = identity_file
+        self.hosts[alias] = entry
+        try:
+            self.save_inventory()
+        except Exception:
+            self.hosts[alias] = previous
+            raise
+        self.logger.info("Updated inventory host identity after rotation")
+
     def _entitled(self, namespace: str, names: list[str]) -> list[str]:
         """Filter a resource-name list to what the calling identity may reach.
 
@@ -1675,17 +1698,41 @@ class Tunnel:
         with open(old_pub_path) as f:
             return f.read().strip()
 
-    def _fetch_rotated_authorized_keys(self, new_pub: str, old_pub) -> str:
+    def _fetch_remote_authorized_keys(self) -> list[str]:
+        """The remote authorized_keys lines as they stand right now."""
         self.connect()
-        out, err = self.run_command("cat ~/.ssh/authorized_keys")
-        auth_keys = out.splitlines()
-        new_auth = [
-            line
-            for line in auth_keys
-            if line.strip() and (old_pub is None or line.strip() != old_pub)
-        ]
-        new_auth.append(new_pub)
-        return "\n".join(new_auth)
+        out, _err = self.run_command("cat ~/.ssh/authorized_keys")
+        return [line for line in out.splitlines() if line.strip()]
+
+    def _apply_rotated_keys_file(self, content: str) -> None:
+        """Push ``content`` as the host's authorized_keys via a temp file."""
+        remote_temp = f"/tmp/.authorized_keys.{secrets.token_hex(16)}"  # nosec B108
+        self._push_authorized_keys_file(content, remote_temp)
+        self._apply_rotated_authorized_keys(remote_temp)
+
+    def _verify_rotated_key(self, new_key_path: str) -> bool:
+        """A fresh connection with the new identity through this host's route.
+
+        R007: the verify step runs before the old key is removed — a new
+        connection, the new identity, and the host's own route (this
+        tunnel's proxy command and known-hosts file, untouched).
+        """
+        previous_identity = self.identity_file
+        self.identity_file = new_key_path
+        self.password = None
+        verified = False
+        try:
+            self.close()
+            self.connect()
+            result = self.run_command("true")
+            verified = bool(getattr(result, "success", False))
+            return verified
+        except Exception:
+            self.logger.warning("Rotation verify could not log in with the new key")
+            return False
+        finally:
+            if not verified:
+                self.identity_file = previous_identity
 
     def _push_authorized_keys_file(
         self, new_auth_joined: str, remote_temp: str
@@ -1718,6 +1765,13 @@ class Tunnel:
     def rotate_ssh_key(self, new_key_path, key_type="ed25519"):
         """
         Rotate the SSH key by generating a new pair and updating authorized_keys.
+
+        The old key stays installed until the new key has logged in (R007):
+        the original authorized_keys is applied first with the new key added,
+        the rotation is verified through a fresh connection carrying the new
+        identity over the host's own route, and only then is the old key
+        removed. A failed verification restores the original file and raises,
+        so the host is reported unrotated with its old key kept.
         :param new_key_path: Path for the new private key.
         :param key_type: Type of key to generate ('rsa' or 'ed25519', default: 'rsa').
         """
@@ -1734,16 +1788,37 @@ class Tunnel:
 
         old_pub = self._read_old_authorized_key()
 
-        new_auth_joined = self._fetch_rotated_authorized_keys(new_pub, old_pub)
+        # Snapshot the remote authorized_keys before any change: the restore
+        # source and the base of every later rewrite.
+        original_lines = self._fetch_remote_authorized_keys()
 
-        remote_temp = f"/tmp/.authorized_keys.{secrets.token_hex(16)}"  # nosec B108
-        self._push_authorized_keys_file(new_auth_joined, remote_temp)
-        self._apply_rotated_authorized_keys(remote_temp)
+        # Keep the old key until the verify step passes (R007).
+        self._apply_rotated_keys_file("\n".join(original_lines + [new_pub]))
+
+        if not self._verify_rotated_key(new_key_path):
+            # The new key could not log in: restore the original file, keep
+            # the old key and report the host as unrotated.
+            self._apply_rotated_keys_file("\n".join(original_lines))
+            self.logger.error(
+                "Rotation unrotated: the new key could not log in; the old key was kept"
+            )
+            raise ConnectionError(
+                "SSH key rotation unrotated: the new key could not log in; "
+                "the old key was kept"
+            )
+
+        # Verified: remove the old key now.
+        final_lines = [
+            line
+            for line in original_lines
+            if line.strip() and (old_pub is None or line.strip() != old_pub)
+        ]
+        final_lines.append(new_pub)
+        self._apply_rotated_keys_file("\n".join(final_lines))
 
         self.identity_file = new_key_path
         self.password = None
         self.logger.info("Rotated managed SSH key: key_type=%s", key_type)
-        logging.info("Managed SSH key rotation requires client configuration update")
 
     @staticmethod
     def setup_all_passwordless_ssh(

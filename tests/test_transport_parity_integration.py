@@ -464,6 +464,10 @@ def _arguments(paths: dict[str, str]) -> dict[str, dict[str, Any]]:
             "user": "operator",
         },
         "tunnel_manager_remove_host": {"alias": "added"},
+        "tunnel_manager_update_host_identity": {
+            "alias": ALIAS,
+            "identity_file": f"{work}/rotated_identity",
+        },
     }
 
 

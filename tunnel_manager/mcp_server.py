@@ -608,6 +608,39 @@ def _pin_host_key(alias: str) -> dict:
     return ResponseBuilder.build(200, "Host key pinned", {**details, "written": True})
 
 
+def _update_rotated_identity_by_alias(alias: str, new_key_path: str) -> bool:
+    """Point the alias store entry at the rotated identity (R007).
+
+    Returns whether an entitled entry was found; a save failure propagates
+    so the caller decides how to report it (R004 atomic rules live in
+    :meth:`HostManager.update_host_identity`).
+    """
+    try:
+        config = host_manager.get_host(alias)
+    except PermissionError:
+        config = None
+    if config is None:
+        return False
+    host_manager.update_host_identity(alias, new_key_path)
+    return True
+
+
+def _update_rotated_identity(entry: dict, new_key_path: str) -> bool:
+    """Map an inventory entry to its alias store entry and update it (R007)."""
+    hostname = entry.get("hostname")
+    alias = next(
+        (
+            name
+            for name, stored in host_manager.hosts.items()
+            if stored.get("hostname") == hostname
+        ),
+        None,
+    )
+    if alias is None:
+        return False
+    return _update_rotated_identity_by_alias(alias, new_key_path)
+
+
 def _resolve_host(
     host_alias: str,
     user: str | None = None,
@@ -1234,6 +1267,14 @@ async def _tm_remote_rotate_key(
             else:
                 await run_blocking(generate_key_pair, _new_key, "ed25519")
         await run_blocking(t.rotate_ssh_key, _new_key, key_type=key_type)
+        identity_updated = None
+        try:
+            identity_updated = await run_blocking(
+                _update_rotated_identity_by_alias, host, _new_key
+            )
+        except Exception:
+            logger.warning("Rotated host identity could not be persisted")
+            identity_updated = False
         if ctx:
             await ctx.report_progress(progress=100, total=100)
         return ResponseBuilder.build(
@@ -1244,6 +1285,7 @@ async def _tm_remote_rotate_key(
                 "new_key": _new_key,
                 "old_key": id_file,
                 "key_type": key_type,
+                "identity_updated": identity_updated,
             },
             files=[new_public_key],
             locations=[f"~/.ssh/authorized_keys on {host}"],
@@ -3053,10 +3095,18 @@ async def _tm_inventory_rotate_key(
                     )
                 )
                 await run_blocking(t.rotate_ssh_key, _key, key_type=key_type)
+                identity_note = ""
+                try:
+                    await run_blocking(_update_rotated_identity, h, _key)
+                except Exception as update_exc:
+                    identity_note = (
+                        " The inventory identity was not updated: "
+                        + _host_error_detail(update_exc)
+                    )
                 return {
                     "hostname": h["hostname"],
                     "status": "success",
-                    "message": f"Rotated {key_type} key to {_key}",
+                    "message": f"Rotated {key_type} key to {_key}{identity_note}",
                     "errors": [],
                     "new_key_path": _key,
                 }

@@ -135,6 +135,23 @@ CONTRACTS = (
                     ),
                 ),
             ),
+            ToolStep(
+                tool="tunnel_manager_update_host_identity",
+                params=("alias", "identity_file"),
+                result=("alias",),
+                refusals=(
+                    Refusal(
+                        "ACCESS_DENIED", "the credential lacks access to the operation"
+                    ),
+                    Refusal(
+                        "INVALID_ARGUMENT", "the upstream system rejects the input"
+                    ),
+                    Refusal("NOT_FOUND", "no alias has that name"),
+                    Refusal(
+                        "INVENTORY_READ_ONLY", "the inventory is declared read-only"
+                    ),
+                ),
+            ),
         ),
     ),
     ToolUseContract(
@@ -1324,6 +1341,7 @@ LINKS = (
             "tunnel_manager_add_host",
             "tunnel_manager_remove_host",
             "tunnel_manager_save_inventory",
+            "tunnel_manager_update_host_identity",
             "tm_pin_host_key",
         ),
         prompts=("tunnel-manager-operator", "tunnel-manager-inventory-administrator"),

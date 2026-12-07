@@ -24,7 +24,8 @@
       "tunnel_manager_list_hosts",
       "tunnel_manager_load_inventory",
       "tunnel_manager_remove_host",
-      "tunnel_manager_save_inventory"
+      "tunnel_manager_save_inventory",
+      "tunnel_manager_update_host_identity"
     ],
     "skills": [
       "tunnel-manager-host-inventory"

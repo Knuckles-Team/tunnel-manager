@@ -924,7 +924,9 @@ class TestTunnel:
 
         # Authorized-key content is transferred as a file and never interpolated
         # into a remote shell command.
-        t.send_file.assert_called_once()
+        # The keep-then-remove rotation (R007) transfers the file twice: once
+        # with the old key still installed, once after the verify step passes.
+        assert t.send_file.call_count == 2
         called_cmds = [call[0][0] for call in t.run_command.call_args_list]
         assert not any(new_public_key in cmd for cmd in called_cmds)
         assert not any(old_public_key in cmd for cmd in called_cmds)

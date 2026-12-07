@@ -26,6 +26,10 @@ Hosts are addressed by alias. The inventory file is declared by `TUNNEL_INVENTOR
 
 `tm_pin_host_key` (`alias`) pins the host's SSH key at first contact. The entry must carry `host_key_fingerprint`, the SHA-256 fingerprint the operator obtained out of band (for example from `ssh-keygen -lf`). The tool reads the key the host presents and appends it to the entry's known-hosts file only when the fingerprint matches exactly. A mismatch, a missing fingerprint or a different key already on file refuses without writing; an already-pinned key reports success without a write. The tool never logs a key.
 
+## Rotate
+
+`tunnel_manager_update_host_identity` (`alias`, `identity_file`) points an alias at its rotated identity key. It writes through the same atomic rules as add and remove: a read-only inventory refuses and the alias keeps its old identity, so no manual client update is needed after a verified rotation.
+
 ## Graph
 
 `tunnel_ingest_hosts` (`group`) writes `Host`, `HostGroup` and `SshKey` nodes to the knowledge graph.
