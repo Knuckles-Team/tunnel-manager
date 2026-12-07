@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from scion_sdk.ingest.live_declaration import source_meta
+from scion_sdk.machine import OBSERVES_RELATION
 
 SOURCES: tuple[Any, ...] = (
     source_meta(
@@ -55,11 +56,11 @@ SCHEMA_MAPPINGS: dict[str, Any] = {
     },
     "Host": {
         "field_sets": ["fields_1"],
-        "ontology_class": "Server",
+        "ontology_class": "Machine",
     },
     "HostGroup": {
         "field_sets": ["fields_1"],
-        "ontology_class": "Server",
+        "ontology_class": "ResourceGroup",
     },
     "Operation": {
         "field_sets": ["fields_1"],
@@ -94,6 +95,7 @@ RESOURCES: tuple[dict[str, str], ...] = (
         "id_prefix": "host",
         "label": "Host",
         "name": "Host",
+        "relations": [OBSERVES_RELATION],
     },
     {
         "id_prefix": "hostgroup",

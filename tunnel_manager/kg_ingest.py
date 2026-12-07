@@ -8,22 +8,23 @@ engine dependencies, rejected records, and conflicts propagate as ``IngestError`
 
 from __future__ import annotations
 
-import logging
 import hashlib
+import logging
 from pathlib import Path
 from typing import Any
 
 from scion_sdk.connector_identity import connector_name
 from scion_sdk.ingest import (
     ChangeSet,
+    ContractSource,
     Document,
     Entity,
-    ContractSource,
     IngestError,
     KnowledgeIngest,
     Relationship,
     current_ingest,
 )
+from scion_sdk.machine import MachineKeyRefused, observes_machine
 
 logger = logging.getLogger("tunnel_manager.kg")
 
@@ -117,6 +118,29 @@ def _host_to_dict(host: Any) -> dict[str, Any]:
     return {}
 
 
+def _machine_link(record_id: str, kind: str, raw: str) -> dict[str, str] | None:
+    """The ``observes`` machine-key link for one record, or ``None``.
+
+    A refused key (malformed, placeholder or empty) skips the link and keeps
+    the record (CONN-TUNNEL-MANAGER-INVENTORY-R008.1). An engine without the
+    machine-key capability skips the same way, so ingestion never fails over
+    an optional link; the record is written either way.
+    """
+    try:
+        relationship = observes_machine(record_id, kind, raw)
+    except MachineKeyRefused as exc:
+        logger.debug("Machine key refused: reason=%s", exc.reason)
+        return None
+    except (ImportError, AttributeError):
+        logger.debug("Engine lacks the machine-key capability; link skipped")
+        return None
+    return {
+        "source": relationship.source,
+        "target": relationship.target,
+        "relationship": relationship.relationship,
+    }
+
+
 async def ingest_hosts(
     hosts: dict[str, Any],
     *,
@@ -161,6 +185,17 @@ async def ingest_hosts(
             relationships.append(
                 {"source": host_id, "target": group_id, "relationship": "inGroup"}
             )
+        # The SSH host class rolls up to the machine class: every alias links
+        # its own machine key, and a hostname that differs from the alias and
+        # is a valid host key links that too.
+        alias_link = _machine_link(host_id, "host", alias)
+        if alias_link is not None:
+            relationships.append(alias_link)
+        hostname = h.get("hostname")
+        if hostname and str(hostname) != alias:
+            hostname_link = _machine_link(host_id, "host", str(hostname))
+            if hostname_link is not None:
+                relationships.append(hostname_link)
         if identity:
             key_id = f"tunnel:sshkey:{identity}"
             if key_id not in seen_keys:
