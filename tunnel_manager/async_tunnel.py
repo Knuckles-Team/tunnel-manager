@@ -37,6 +37,15 @@ class AsyncTunnelManager:
         """
         Connects to a single host asynchronously and executes the command.
         """
+        if host_config.jump_host:
+            # The structured jump chain (R005) is served by the synchronous
+            # Tunnel path, which verifies every hop against its own
+            # known-hosts record. This async seam refuses a jump host rather
+            # than connect to the target without those per-hop checks.
+            raise ConnectionPolicyError(
+                "Structured jump routing is served by the synchronous path; "
+                "the async seam refuses an unverified jump host"
+            )
         try:
             # 1. Path Expansion & Normalization (Linux & Windows)
             key_path = host_config.identity_file or host_config.key_path

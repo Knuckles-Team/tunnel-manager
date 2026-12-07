@@ -45,7 +45,7 @@ from .connection_security import (
     validated_known_hosts_path,
 )
 from .models import CommandResult, HostConfig
-from .proxy_security import proxy_command_argv, proxy_command_string
+from .proxy_security import proxy_command_argv, proxy_command_string, resolve_jump_chain
 
 
 def _first_field(sources: tuple, keys: tuple, default=None):
@@ -422,6 +422,7 @@ def _ansible_all_host_entry(alias: str, hvars: dict, all_vars: dict) -> dict:
         or all_vars.get("ansible_ssh_private_key_file"),
         "host_key_fingerprint": hvars.get("host_key_fingerprint")
         or all_vars.get("host_key_fingerprint"),
+        "jump_host": hvars.get("jump_host") or all_vars.get("jump_host"),
     }
 
 
@@ -469,6 +470,7 @@ def _ansible_child_host_entry(
         "host_key_fingerprint": _ansible_child_host_field(
             hvars, g_vars, all_vars, "host_key_fingerprint"
         ),
+        "jump_host": _ansible_child_host_field(hvars, g_vars, all_vars, "jump_host"),
     }
 
 
@@ -581,6 +583,12 @@ def _apply_ansible_host_vars(
         host_vars,
         "host_key_fingerprint",
         entry.get("host_key_fingerprint"),
+        g_vars,
+    )
+    _set_host_var_if_diverges(
+        host_vars,
+        "jump_host",
+        entry.get("jump_host"),
         g_vars,
     )
 
@@ -971,6 +979,7 @@ def _resolve_tunnel_connection_fields(config: HostConfig | None, legacy: dict) -
             "proxy_command": config.proxy_command,
             "certificate_file": config.extra_config.get("certificate_file"),
             "known_hosts_file": config.known_hosts_file,
+            "jump_host": config.jump_host,
         }
     return legacy
 
@@ -987,6 +996,8 @@ class Tunnel:
         certificate_file: str = None,
         proxy_command: str = None,
         known_hosts_file: str = None,
+        jump_host: str = None,
+        jump_lookup=None,
         ssh_config_file: str = os.path.expanduser("~/.ssh/config"),
         connect_timeout: int = 10,
         banner_timeout: int = 10,
@@ -1000,6 +1011,9 @@ class Tunnel:
 
         :param config: HostConfig object containing connection details.
         :param ssh_config_file: Optional path to a custom SSH config file (defaults to ~/.ssh/config).
+        :param jump_host: Optional alias of another inventory entry the target is
+            reached through (R005); ``jump_lookup`` resolves that alias to its
+            entry (``HostManager.get_host``) and bounds the chain.
         """
         fields = _resolve_tunnel_connection_fields(
             config,
@@ -1012,6 +1026,7 @@ class Tunnel:
                 "proxy_command": proxy_command,
                 "certificate_file": certificate_file,
                 "known_hosts_file": known_hosts_file,
+                "jump_host": jump_host,
             },
         )
         self.remote_host = fields["remote_host"]
@@ -1022,6 +1037,9 @@ class Tunnel:
         self.proxy_command = fields["proxy_command"]
         self.certificate_file = fields["certificate_file"]
         self.known_hosts_file = fields["known_hosts_file"]
+        self.jump_host = fields.get("jump_host")
+        self.jump_lookup = jump_lookup
+        self._jump_clients: list = []
 
         self.known_hosts_file = self.known_hosts_file or setting("TUNNEL_KNOWN_HOSTS")
 
@@ -1177,6 +1195,145 @@ class Tunnel:
             if transport is not None:
                 transport.close()
 
+    @staticmethod
+    def _hop_ssh_client(entry: HostConfig) -> paramiko.SSHClient:
+        """A client that verifies ``entry``'s key against its own records.
+
+        Every hop carries its own known-hosts file (R005); unknown keys are
+        refused, never added — ``RejectPolicy`` stays the rule.
+        """
+        if not entry.known_hosts_file:
+            raise ConnectionPolicyError(
+                "Every jump hop must carry its own known_hosts_file "
+                "for host-key verification"
+            )
+        client = paramiko.SSHClient()
+        client.load_host_keys(validated_known_hosts_path(entry.known_hosts_file))
+        client.set_missing_host_key_policy(paramiko.RejectPolicy())
+        return client
+
+    @staticmethod
+    def _load_hop_identity(entry: HostConfig):
+        """Load one hop's own identity (ed25519, then RSA fallback)."""
+        identity = entry.identity_file or entry.key_path
+        if not identity:
+            return None
+        expanded = validate_identity_path(identity)
+        certificate = (entry.extra_config or {}).get("certificate_file")
+        try:
+            private_key = paramiko.Ed25519Key.from_private_key_file(expanded)
+        except paramiko.ssh_exception.SSHException:
+            try:
+                private_key = paramiko.RSAKey.from_private_key_file(expanded)
+            except (OSError, paramiko.ssh_exception.SSHException) as exc:
+                raise ConnectionPolicyError(
+                    "Configured SSH identity could not be loaded"
+                ) from exc
+        if certificate:
+            private_key.load_certificate(
+                os.path.abspath(os.path.expanduser(certificate))
+            )
+        return private_key
+
+    def _connect_via_jump_chain(self, connect_timeout: int) -> None:
+        """Reach the target through the structured jump chain (R005).
+
+        Every hop authenticates with its own inventory entry and its host
+        key is verified against that entry's own known-hosts record. No
+        shell string reaches the SSH client: each hop is a paramiko
+        connection, and the next hop rides a direct-tcpip channel through
+        the previous hop's transport. The chain is bounded and cycle-free
+        by :func:`resolve_jump_chain`; an alias the caller is not entitled
+        to surfaces as the resolver's typed ``PermissionError``.
+        """
+        if self.jump_lookup is None:
+            # The stable executor seam builds ``Tunnel(config=config)`` with
+            # no injected resolver: fall back to a fresh canonical manager,
+            # whose get_host repeats the entitlement check per hop.
+            self.jump_lookup = HostManager().get_host
+        target_config = HostConfig(
+            hostname=self.remote_host,
+            user=self.username or "",
+            port=self.port,
+            identity_file=self.identity_file,
+            known_hosts_file=self.known_hosts_file,
+            jump_host=self.jump_host,
+        )
+        chain = resolve_jump_chain(target_config, self.jump_lookup)
+        hops = chain[1:]
+        clients: list = []
+        channels: list = []
+        try:
+            sock = None
+            for index, hop in enumerate(hops):
+                client = self._hop_ssh_client(hop)
+                clients.append(client)
+                client.connect(
+                    hop.hostname,
+                    port=hop.port,
+                    username=hop.user,
+                    password=hop.resolved_password() or None,
+                    pkey=self._load_hop_identity(hop),
+                    sock=sock,
+                    timeout=connect_timeout,
+                    banner_timeout=self.banner_timeout,
+                    auth_timeout=self.auth_timeout,
+                    look_for_keys=False,
+                    allow_agent=False,
+                )
+                transport = client.get_transport()
+                if transport is None:
+                    raise ConnectionPolicyError("A jump hop transport is not active")
+                transport.set_keepalive(self.keepalive_interval)
+                following = hops[index + 1] if index + 1 < len(hops) else target_config
+                channel = transport.open_channel(
+                    "direct-tcpip",
+                    (following.hostname, following.port),
+                    ("127.0.0.1", 0),
+                    timeout=connect_timeout,
+                )
+                channels.append(channel)
+                sock = channel
+            # The target rides the last hop's channel, verified against its
+            # own records exactly like a direct connection.
+            target_client = self._prepare_ssh_client()
+            clients.append(target_client)
+            expanded_identity, expanded_cert = self._resolve_connect_paths()
+            private_key = self._load_private_key(expanded_identity, expanded_cert)
+            target_client.connect(
+                self.remote_host,
+                port=self.port,
+                username=self.username,
+                password=self.password,
+                pkey=private_key,
+                sock=sock,
+                timeout=connect_timeout,
+                banner_timeout=self.banner_timeout,
+                auth_timeout=self.auth_timeout,
+                look_for_keys=True,
+                allow_agent=True,
+            )
+            transport = target_client.get_transport()
+            if transport is not None:
+                transport.set_keepalive(self.keepalive_interval)
+            self.ssh_client = target_client
+            self._jump_clients = clients[:-1]
+            self.logger.info(
+                "Reached the target through %d structured jump hop(s)", len(hops)
+            )
+        except Exception:
+            for channel in channels:
+                try:
+                    channel.close()
+                except Exception:  # noqa: BLE001 - teardown never masks the cause
+                    pass
+            for client in clients:
+                try:
+                    client.close()
+                except Exception:  # noqa: BLE001 - teardown never masks the cause
+                    pass
+            raise
+
     def _resolve_connect_paths(self):
         """Return ``(expanded_identity, expanded_cert)`` for this connection."""
         expanded_identity = None
@@ -1273,6 +1430,10 @@ class Tunnel:
         connect_timeout = validate_timeout(
             timeout, default=self.connect_timeout, maximum=300
         )
+
+        if self.jump_host:
+            self._connect_via_jump_chain(connect_timeout)
+            return
 
         self.ssh_client = self._prepare_ssh_client()
 
@@ -1572,6 +1733,12 @@ class Tunnel:
             self.ssh_client.close()
             self.logger.info("SSH connection closed")
             self.ssh_client = None
+        for client in self._jump_clients:
+            try:
+                client.close()
+            except Exception:  # noqa: BLE001 - teardown never fails a close
+                pass
+        self._jump_clients = []
 
     def setup_passwordless_ssh(
         self, local_key_path=os.path.expanduser("~/.ssh/id_rsa"), key_type="ed25519"

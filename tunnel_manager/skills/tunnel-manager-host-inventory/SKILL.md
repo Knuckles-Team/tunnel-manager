@@ -17,10 +17,14 @@ Hosts are addressed by alias. The inventory file is declared by `TUNNEL_INVENTOR
 ## Change
 
 1. `tunnel_manager_load_inventory` reloads the file from disk.
-2. `tunnel_manager_add_host` (`alias`, `hostname`, `user`, optional `port`, `identity_file`, `password_ref`, `known_hosts_file`, `proxy_command`). Use `password_ref`, a secret reference; never a literal password.
+2. `tunnel_manager_add_host` (`alias`, `hostname`, `user`, optional `port`, `identity_file`, `password_ref`, `known_hosts_file`, `proxy_command`, `jump_host`). Use `password_ref`, a secret reference; never a literal password.
 3. `tunnel_manager_remove_host` (`alias`) needs `confirm=true`.
 4. `tunnel_manager_save_inventory` writes the file. If the inventory is read-only the add, remove and save refuse; report the refusal, do not retry.
 5. `tunnel_manager_list_hosts` again to prove the change.
+
+## Jump routing
+
+An entry may name `jump_host`, the alias of another inventory entry. The connector reaches the target through that entry: every hop authenticates with its own entry and its host key is verified against that entry's own known-hosts record. A chain holds at most 3 hops and refuses a cycle; an alias the caller is not entitled to refuses as a typed permission error. Free-form `-J`, `-o ProxyJump` and nested `ProxyCommand` text stay refused, so jump routing has exactly one structured path.
 
 ## First contact
 

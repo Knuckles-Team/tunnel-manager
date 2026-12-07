@@ -43,6 +43,15 @@ def _reject_nested_execution(executable: str, arguments: list[str]) -> None:
             raise ProxyCommandError("Nested SSH command execution is not permitted")
         if any(argument == "-f" or argument.startswith("-f") for argument in lowered):
             raise ProxyCommandError("Custom SSH config files are not permitted")
+        # Jump routing has exactly one structured path (the inventory's
+        # jump_host chain, R005): the free-form -J / ProxyJump spellings
+        # are refused here so no shell string can carry a jump.
+        if any(argument.startswith("-j") for argument in lowered) or any(
+            "proxyjump" in argument for argument in lowered
+        ):
+            raise ProxyCommandError(
+                "Jump routing must use the structured jump_host chain"
+            )
     if executable in {"nc", "ncat"}:
         forbidden_flags = {"-e", "--exec", "-c", "--sh-exec", "--lua-exec"}
         if any(argument in forbidden_flags for argument in lowered):
@@ -154,3 +163,47 @@ def proxy_command_argv(
 def proxy_command_string(argv: tuple[str, ...]) -> str:
     """Quote validated argv for Paramiko's shlex-based ProxyCommand adapter."""
     return shlex.join(argv)
+
+
+#: A jump chain holds at most this many hops — the target itself included,
+#: as ``ssh -J a,b host`` counts three hops (R005).
+MAX_JUMP_CHAIN = 3
+
+
+def resolve_jump_chain(target, lookup):
+    """Resolve a structured jump-host chain (R005).
+
+    ``target`` is the target's ``HostConfig``; ``lookup(alias)`` returns
+    the hop's ``HostConfig`` (``HostManager.get_host`` — it raises a typed
+    ``PermissionError`` for an alias the caller is not entitled to and
+    returns ``None`` for an unknown alias). Returns the ordered chain
+    ``[target, hop1, hop2, ...]``: at most :data:`MAX_JUMP_CHAIN` hops, no
+    alias twice, and no shell text anywhere. A hop may not itself carry a
+    free-form proxy command, so jump routing has exactly one structured
+    path.
+    """
+    chain = [target]
+    seen: set[str] = set()
+    current = target
+    while getattr(current, "jump_host", None):
+        alias = current.jump_host
+        if alias in seen:
+            raise ProxyCommandError(
+                "Jump chain contains a cycle; every hop must be distinct"
+            )
+        seen.add(alias)
+        hop = lookup(alias)
+        if hop is None:
+            raise ProxyCommandError(f"Jump host alias is not in the inventory: {alias}")
+        if getattr(hop, "proxy_command", None):
+            raise ProxyCommandError(
+                "A jump hop cannot carry a free-form proxy command; "
+                "jump routing has exactly one structured path"
+            )
+        if len(chain) >= MAX_JUMP_CHAIN:
+            raise ProxyCommandError(
+                f"Jump chain exceeds the {MAX_JUMP_CHAIN}-hop limit"
+            )
+        chain.append(hop)
+        current = hop
+    return chain

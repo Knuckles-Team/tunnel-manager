@@ -59,6 +59,13 @@ tunnel.receive_file("/var/log/syslog", "./syslog.txt")
 tunnel.close()
 ```
 
+An inventory entry may name `jump_host`, the alias of another inventory entry.
+The target is then reached through that entry: every hop authenticates with its
+own entry and its host key is verified against that entry's own known-hosts
+record. Chains hold at most 3 hops and refuse a cycle; the free-form `-J`,
+`-o ProxyJump` and nested `ProxyCommand` spellings stay refused, so jump routing
+has exactly one structured path and no shell string reaches the SSH client.
+
 Run a command across the whole inventory with bounded parallelism:
 
 ```python

@@ -45,6 +45,7 @@ class TestAnsibleStyle:
                 "known_hosts_file": None,
                 "key_path": None,
                 "port": 22,
+                "jump_host": None,
             }
         ]
 

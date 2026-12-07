@@ -223,6 +223,7 @@ def _build_ansible_entry(alias: str, hvars: dict, g_vars: dict, all_vars: dict) 
         "known_hosts_file": _known_hosts_file(hvars, g_vars, all_vars),
         "key_path": _first_value(sources, *_KEY_PATH_KEYS),
         "port": int(port) if port else 22,
+        "jump_host": _first_value(sources, "jump_host"),
     }
 
 
@@ -262,6 +263,7 @@ def _build_legacy_flat_entry(alias: str, hvars: dict) -> dict:
         "known_hosts_file": _known_hosts_file(hvars),
         "key_path": _first_value(sources, *_KEY_PATH_KEYS),
         "port": int(port) if port else 22,
+        "jump_host": _first_value(sources, "jump_host"),
     }
 
 
@@ -292,6 +294,7 @@ def _build_legacy_group_entry(host: str, hvars: dict) -> dict:
             sources, "ansible_ssh_private_key_file", "key_path", "identity_file"
         ),
         "port": int(_first_value(sources, "ansible_port", "port") or 22),
+        "jump_host": _first_value(sources, "jump_host"),
     }
 
 
@@ -470,6 +473,9 @@ def resolve_target(
             setting("TUNNEL_SSH_CONFIG", ""),
             os.path.expanduser("~/.ssh/config"),
         ),
+        # The jump route is structured data only (R005): it comes from the
+        # alias entry, never from a caller string or an environment setting.
+        "jump_host": (None, alias.get("jump_host"), None, None),
     }
     target = {
         field: next((value for value in values if not _unset(value)), None)
@@ -493,6 +499,8 @@ def open_tunnel(target: dict) -> Tunnel:
         certificate_file=target.get("certificate_file"),
         proxy_command=target.get("proxy_command"),
         known_hosts_file=target.get("known_hosts_file"),
+        jump_host=target.get("jump_host"),
+        jump_lookup=host_manager.get_host,
         ssh_config_file=target.get("ssh_config_file")
         or os.path.expanduser("~/.ssh/config"),
     )
@@ -2696,7 +2704,9 @@ async def _tm_inventory_configure_key_auth(
                         port=h.get("port", 22),
                         password_ref=h.get("password_ref"),
                         known_hosts_file=h.get("known_hosts_file"),
-                    )
+                        jump_host=h.get("jump_host"),
+                    ),
+                    jump_lookup=host_manager.get_host,
                 )
                 await run_blocking(
                     t.setup_passwordless_ssh,
@@ -2983,7 +2993,9 @@ async def _tm_inventory_copy_ssh_config(
                         password_ref=h.get("password_ref"),
                         identity_file=h.get("key_path"),
                         known_hosts_file=h.get("known_hosts_file"),
-                    )
+                        jump_host=h.get("jump_host"),
+                    ),
+                    jump_lookup=host_manager.get_host,
                 )
                 await run_blocking(t.copy_ssh_config, cfg, rmt_cfg)
                 return {
@@ -3092,7 +3104,9 @@ async def _tm_inventory_rotate_key(
                         password_ref=h.get("password_ref"),
                         identity_file=h.get("key_path"),
                         known_hosts_file=h.get("known_hosts_file"),
-                    )
+                        jump_host=h.get("jump_host"),
+                    ),
+                    jump_lookup=host_manager.get_host,
                 )
                 await run_blocking(t.rotate_ssh_key, _key, key_type=key_type)
                 identity_note = ""
@@ -3211,7 +3225,9 @@ async def _tm_inventory_send_file(
                         password_ref=h.get("password_ref"),
                         identity_file=h.get("key_path"),
                         known_hosts_file=h.get("known_hosts_file"),
-                    )
+                        jump_host=h.get("jump_host"),
+                    ),
+                    jump_lookup=host_manager.get_host,
                 )
                 await run_blocking(t.send_file, _lpath, _rpath)
                 return {
@@ -3322,7 +3338,9 @@ async def _tm_inventory_receive_file(
                         password_ref=h.get("password_ref"),
                         identity_file=h.get("key_path"),
                         known_hosts_file=h.get("known_hosts_file"),
-                    )
+                        jump_host=h.get("jump_host"),
+                    ),
+                    jump_lookup=host_manager.get_host,
                 )
                 await run_blocking(t.receive_file, rpath, _lpath)
                 return {

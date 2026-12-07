@@ -25,6 +25,11 @@ class HostConfig(BaseModel):
     #: against (CONN-TUNNEL-MANAGER-INVENTORY-R006); ``tm_pin_host_key``
     #: compares the presented key against it before any write.
     host_key_fingerprint: str | None = None
+    #: The alias of another inventory entry the target is reached through
+    #: (CONN-TUNNEL-MANAGER-INVENTORY-R005). The hop resolver in
+    #: ``proxy_security`` bounds the chain and refuses cycles; no shell
+    #: string reaches the SSH client.
+    jump_host: str | None = None
 
     # Extra config mapped dynamically from arbitrary kwargs in YAML
     extra_config: dict[str, str] = Field(default_factory=dict)
