@@ -1,0 +1,110 @@
+{
+  "cat /sys/class/dmi/id/product_uuid": {
+    "stdout": "4c4c4544-0046-4b10-8035-c2c04f19a633\n",
+    "exit": 0
+  },
+  "cat /sys/class/dmi/id/product_serial": {
+    "stdout": "7X2ABC3\n",
+    "exit": 0
+  },
+  "cat /sys/class/dmi/id/sys_vendor": {
+    "stdout": "Dell Inc.\n",
+    "exit": 0
+  },
+  "cat /sys/class/dmi/id/product_name": {
+    "stdout": "PowerEdge R750\n",
+    "exit": 0
+  },
+  "lscpu -J": {
+    "stdout": "{\"lscpu\": [{\"field\": \"Architecture\", \"data\": [\"x86_64\"]}, {\"field\": \"CPU(s):\", \"data\": [\"32\"]}, {\"field\": \"Thread(s) per core\", \"data\": [\"2\"]}, {\"field\": \"Core(s) per socket\", \"data\": [\"16\"]}, {\"field\": \"Socket(s)\", \"data\": [\"1\"]}, {\"field\": \"Model name\", \"data\": [\"Intel(R) Xeon(R) Gold 6348 CPU @ 2.60GHz\"]}]}\n",
+    "exit": 0
+  },
+  "dmidecode -t memory": {
+    "stdout": "# dmidecode 3.4\nGetting SMBIOS data from sysfs.\nSMBIOS 3.3.0 present.\n\nHandle 0x1100, DMI type 17, 84 bytes\nMemory Device\n\tArray Locator: DIMM 0000\n\tType: DDR4\n\tSize: 32 GiB\n\tLocator: DIMM 0000\n\tSerial: 12345678\n\tPart Number: M393A4K40DB3-CWE\n\nHandle 0x1101, DMI type 17, 84 bytes\nMemory Device\n\tArray Locator: DIMM 0001\n\tSize: No Module Installed\n\tLocator: DIMM 0001\n",
+    "exit": 0
+  },
+  "cat /proc/meminfo": {
+    "stdout": "MemTotal:       32752256 kB\nMemFree:        20123904 kB\nMemAvailable:   31023872 kB\nBuffers:          524288 kB\n",
+    "exit": 0
+  },
+  "lsblk -J -b -o NAME,MODEL,SERIAL,SIZE,ROTA,TRAN,TYPE": {
+    "stdout": "{\"blockdevices\": [{\"name\": \"sda\", \"model\": \"PERC H745\", \"serial\": \"6045abcd12345678\", \"size\": \"960512000000\", \"rota\": \"0\", \"tran\": \"sas\", \"type\": \"disk\"}, {\"name\": \"nvme0n1\", \"model\": \"AF5UP54DTFBL24T\", \"serial\": \"PHDG12345678\", \"size\": \"2400574092032\", \"rota\": \"0\", \"tran\": \"nvme\", \"type\": \"disk\"}, {\"name\": \"sdb\", \"model\": \"HUS726T6TALE6L4\", \"serial\": \"Z34ABCDE\", \"size\": \"6001175126016\", \"rota\": \"1\", \"tran\": \"sata\", \"type\": \"disk\", \"children\": [{\"name\": \"sdb1\", \"size\": \"600000000000\", \"type\": \"part\"}]}]}\n",
+    "exit": 0
+  },
+  "ls /sys/class/net": {
+    "stdout": "eth0 eth1 lo bond0\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/eth0/address": {
+    "stdout": "02:00:00:00:00:01\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/eth0/speed": {
+    "stdout": "1000\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/eth0/operstate": {
+    "stdout": "up\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/eth1/address": {
+    "stdout": "02:00:00:00:00:02\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/eth1/speed": {
+    "stdout": "",
+    "exit": 1
+  },
+  "cat /sys/class/net/eth1/operstate": {
+    "stdout": "down\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/lo/address": {
+    "stdout": "00:00:00:00:00:00\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/lo/speed": {
+    "stdout": "",
+    "exit": 1
+  },
+  "cat /sys/class/net/lo/operstate": {
+    "stdout": "unknown\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/bond0/address": {
+    "stdout": "02:00:00:00:00:01\n",
+    "exit": 0
+  },
+  "cat /sys/class/net/bond0/speed": {
+    "stdout": "",
+    "exit": 1
+  },
+  "cat /sys/class/net/bond0/operstate": {
+    "stdout": "up\n",
+    "exit": 0
+  },
+  "cat /proc/net/bonding/eth0": {
+    "stdout": "",
+    "exit": 1
+  },
+  "cat /proc/net/bonding/eth1": {
+    "stdout": "",
+    "exit": 1
+  },
+  "cat /proc/net/bonding/lo": {
+    "stdout": "",
+    "exit": 1
+  },
+  "cat /proc/net/bonding/bond0": {
+    "stdout": "Ethernet Channel Bonding Driver: v3.7.1\n\nBonding Mode: fault-tolerance (active-backup)\nPrimary Slave: eth0\nCurrently Active Slave: eth0\nMII Status: up\n\nSlave Interface: eth0\nMII Status: up\nSpeed: 1000 Mbps\n\nSlave Interface: eth1\nMII Status: up\nSpeed: 1000 Mbps\n",
+    "exit": 0
+  },
+  "lspci -mm -nn": {
+    "stdout": "\"0300\"\t\"00:02.0\"\t\"\"\t\"0x8086\"\t\"0x1659\"\t\"HD Graphics P630 (Integrated Graphics Processor)\"\n\"0604\"\t\"00:1c.0\"\t\"\"\t\"0x8086\"\t\"0xa1c0\"\t\"Cannon Lake PCH PCI Express Root Port #1\"\n",
+    "exit": 0
+  },
+  "nvidia-smi --query-gpu=name,memory.total,serial,pci.bus_id --format=csv,noheader,nounits": {
+    "stdout": "NVIDIA A100-SXM4-40GB, 40960, 0321222012345, 00000000:00:04.0\n",
+    "exit": 0
+  }
+}

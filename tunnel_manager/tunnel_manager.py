@@ -2,16 +2,20 @@
 
 
 import argparse
+import base64
 import concurrent.futures
 import errno
+import hashlib
 import logging
 import os
 import secrets
 import shlex
+import socket
 import sys
 import tempfile
 import time
 from importlib.metadata import version as _v
+from pathlib import Path
 
 import paramiko
 import yaml
@@ -416,6 +420,8 @@ def _ansible_all_host_entry(alias: str, hvars: dict, all_vars: dict) -> dict:
         or all_vars.get("key_path")
         or hvars.get("ansible_ssh_private_key_file")
         or all_vars.get("ansible_ssh_private_key_file"),
+        "host_key_fingerprint": hvars.get("host_key_fingerprint")
+        or all_vars.get("host_key_fingerprint"),
     }
 
 
@@ -460,6 +466,9 @@ def _ansible_child_host_entry(
             hvars, g_vars, all_vars, "ansible_ssh_common_args"
         ),
         "key_path": key_path,
+        "host_key_fingerprint": _ansible_child_host_field(
+            hvars, g_vars, all_vars, "host_key_fingerprint"
+        ),
     }
 
 
@@ -568,6 +577,12 @@ def _apply_ansible_host_vars(
         entry.get("known_hosts_file"),
         g_vars,
     )
+    _set_host_var_if_diverges(
+        host_vars,
+        "host_key_fingerprint",
+        entry.get("host_key_fingerprint"),
+        g_vars,
+    )
 
 
 def _merge_host_into_ansible_group(
@@ -624,6 +639,102 @@ def remove_known_host_key(known_hosts_path: str, hostname: str, port: int = 22) 
     os.chmod(known_hosts_path, 0o600)
     logging.getLogger(__name__).info("Removed managed-host key")
     return "Removed managed-host key"
+
+
+def host_key_fingerprint(key: paramiko.PKey) -> str:
+    """The SHA-256 fingerprint of a public key, ``ssh-keygen -lf`` style."""
+    digest = hashlib.sha256(key.asbytes()).digest()
+    return "SHA256:" + base64.b64encode(digest).decode("ascii").rstrip("=")
+
+
+def _normalized_fingerprint(value: str) -> str:
+    """Normalize an operator fingerprint: no prefix, no padding, no spaces."""
+    text = (value or "").strip()
+    if text.upper().startswith("SHA256:"):
+        text = text.split(":", 1)[1]
+    return text.replace(" ", "").rstrip("=")
+
+
+def fingerprints_match(presented: paramiko.PKey, expected_fingerprint: str) -> bool:
+    """The R006 comparison helper: exact SHA-256 fingerprint equality.
+
+    The trust decision stays with the operator-supplied fingerprint; nothing
+    else about the presented key decides. An empty or missing expected
+    fingerprint never matches.
+    """
+    expected = _normalized_fingerprint(expected_fingerprint or "")
+    if not expected:
+        return False
+    return host_key_fingerprint(presented).split(":", 1)[1] == expected
+
+
+def _known_hosts_names(hostname: str, port: int) -> list[str]:
+    """The known_hosts entry names a host can be stored under."""
+    return [hostname] if int(port) == 22 else [f"[{hostname}]:{port}", hostname]
+
+
+def inspect_known_host_key(
+    known_hosts_path: str, hostname: str, port: int, key: paramiko.PKey
+) -> str:
+    """``missing`` / ``match`` / ``conflict`` for the presented key at a host.
+
+    Read-only: the known-hosts file is never written here (R006). A host that
+    already holds a different key is a conflict; a host that already holds
+    exactly this key is a match.
+    """
+    candidate = Path(known_hosts_path).expanduser()
+    if not candidate.exists():
+        return "missing"
+    kh = paramiko.HostKeys()
+    kh.load(str(candidate))
+    held: list[paramiko.PKey] = []
+    for name in _known_hosts_names(hostname, port):
+        entry = kh.get(name)
+        if entry:
+            held.extend(entry.values())
+    if not held:
+        return "missing"
+    if any(
+        stored.get_name() == key.get_name() and stored.asbytes() == key.asbytes()
+        for stored in held
+    ):
+        return "match"
+    return "conflict"
+
+
+def append_known_host_key(
+    known_hosts_path: str, hostname: str, port: int, key: paramiko.PKey
+) -> None:
+    """Append the presented key to the entry's known-hosts file (R006).
+
+    Called only after the operator fingerprint matched. An existing file is
+    validated like every other known-hosts path; a missing file is created
+    0600. Key material is never logged.
+    """
+    candidate = Path(known_hosts_path).expanduser()
+    if candidate.exists() or candidate.is_symlink():
+        path = validated_known_hosts_path(known_hosts_path)
+    else:
+        path = Path(os.path.abspath(candidate))
+        if not path.parent.is_dir():
+            raise ConnectionPolicyError(
+                "The known-hosts file's directory does not exist; "
+                "create it before pinning the host key"
+            )
+    kh = paramiko.HostKeys()
+    if Path(path).exists():
+        kh.load(str(path))
+    name = hostname if int(port) == 22 else f"[{hostname}]:{port}"
+    kh.add(name, key.get_name(), key)
+    kh.save(str(path))
+    os.chmod(str(path), 0o600)
+
+
+def _open_capture_socket(hostname: str, port: int, timeout: int):
+    """A plain TCP socket to the host for the capture key exchange (R006)."""
+    return socket.create_connection(
+        (validate_host(hostname), int(port)), timeout=timeout
+    )
 
 
 _MISSING_HOST = object()
@@ -1011,6 +1122,37 @@ class Tunnel:
             ssh_client.load_host_keys(validated_known_hosts_path(self.known_hosts_file))
         ssh_client.set_missing_host_key_policy(paramiko.RejectPolicy())
         return ssh_client
+
+    def capture_host_key(self, timeout: int = 10) -> paramiko.PKey:
+        """Read the host key the server presents (R006 first contact).
+
+        A transport-level key exchange only: no authentication, nothing
+        persisted, and ``RejectPolicy`` stays the rule for every real
+        connection. The trust decision stays with the operator fingerprint
+        comparison; the key material is never logged.
+        """
+        validate_host(self.remote_host)
+        transport = None
+        try:
+            proxy = self._build_proxy()
+            transport = (
+                paramiko.Transport(sock=proxy)
+                if proxy is not None
+                else paramiko.Transport(
+                    sock=_open_capture_socket(self.remote_host, self.port, timeout)
+                )
+            )
+            transport.start_client(timeout=timeout)
+            key = transport.get_remote_server_key()
+            if key is None:
+                raise ConnectionPolicyError(
+                    "The host presented no key during the key exchange"
+                )
+            self.logger.info("Captured the presented host key for comparison")
+            return key
+        finally:
+            if transport is not None:
+                transport.close()
 
     def _resolve_connect_paths(self):
         """Return ``(expanded_identity, expanded_cert)`` for this connection."""

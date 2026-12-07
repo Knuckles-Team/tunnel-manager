@@ -9,8 +9,10 @@ This module provides capabilities for:
 - Mapping network topology and connections
 """
 
+import json
 import logging
 import re
+import shlex
 from dataclasses import dataclass
 from typing import Any
 
@@ -23,6 +25,75 @@ from tunnel_manager.connection_security import ConnectionPolicyError
 from tunnel_manager.tunnel_manager import Tunnel
 
 logger = logging.getLogger(__name__)
+
+#: The arbora inventory-build probe schema (inventory-probe-system/v1) the
+#: hardware tool produces; a host that cannot be reached returns the schema
+#: with ``reachable`` false.
+HARDWARE_PROBE_SCHEMA = "inventory-probe-system/v1"
+
+# --- the fixed, read-only commands the hardware probe runs ----------------
+# The probe never takes caller input: every command is one of these (or one
+# of the templates rendered with an interface name discovered on the host).
+_HWI_DMI_READS = (
+    ("uuid", "cat /sys/class/dmi/id/product_uuid"),
+    ("serial", "cat /sys/class/dmi/id/product_serial"),
+    ("manufacturer", "cat /sys/class/dmi/id/sys_vendor"),
+    ("model", "cat /sys/class/dmi/id/product_name"),
+)
+_HWI_LSCPU = "lscpu -J"
+_HWI_LSBLK = "lsblk -J -b -o NAME,MODEL,SERIAL,SIZE,ROTA,TRAN,TYPE"
+_HWI_NET_LISTING = "ls /sys/class/net"
+_HWI_NET_ADDRESS = "cat /sys/class/net/{name}/address"
+_HWI_NET_SPEED = "cat /sys/class/net/{name}/speed"
+_HWI_NET_OPERSTATE = "cat /sys/class/net/{name}/operstate"
+_HWI_BONDING = "cat /proc/net/bonding/{name}"
+_HWI_LSPCI = "lspci -mm -nn"
+_HWI_MEMINFO = "cat /proc/meminfo"
+_HWI_DMIDECODE_MEMORY = "dmidecode -t memory"
+_HWI_NVIDIA_SMI = (
+    "nvidia-smi --query-gpu=name,memory.total,serial,pci.bus_id "
+    "--format=csv,noheader,nounits"
+)
+
+#: The commands with no placeholder — the probe's closed command set.
+HARDWARE_PROBE_COMMANDS = frozenset(
+    {command for _field, command in _HWI_DMI_READS}
+    | {
+        _HWI_LSCPU,
+        _HWI_LSBLK,
+        _HWI_NET_LISTING,
+        _HWI_LSPCI,
+        _HWI_MEMINFO,
+        _HWI_DMIDECODE_MEMORY,
+        _HWI_NVIDIA_SMI,
+    }
+)
+
+#: The commands templated by an interface name discovered on the host.
+HARDWARE_PROBE_COMMAND_TEMPLATES = (
+    _HWI_NET_ADDRESS,
+    _HWI_NET_SPEED,
+    _HWI_NET_OPERSTATE,
+    _HWI_BONDING,
+)
+
+#: A sysfs interface name is interpolated into a probe command only after
+#: this match; the listing itself is the host's own.
+_INTERFACE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
+_PCI_SLOT = re.compile(r"[0-9a-fA-F]{2,4}:[0-9a-fA-F]{2}\.[0-9a-fA-F](\.[0-9a-fA-F])?")
+_PCI_CLASS = re.compile(r"[0-9a-fA-F]{4}")
+_DMIDECODE_SIZE = re.compile(r"^(\d+)\s*(GiB|MiB|GB|MB|kB)?$", re.IGNORECASE)
+_DMIDECODE_SCALE = {
+    "B": 1,
+    "KB": 1_000,
+    "KIB": 1_024,
+    "MB": 1_000_000,
+    "MIB": 1_048_576,
+    "GB": 1_000_000_000,
+    "GIB": 1_073_741_824,
+}
+#: A host reports at most this many sockets into the probe payload.
+_MAX_SOCKETS = 64
 
 
 @dataclass
@@ -65,6 +136,90 @@ class NetworkTopology:
     connections: list
     dns_servers: list
     hostname: str
+
+
+def _dimm_size_bytes(value: str) -> int | None:
+    """Parse a dmidecode ``Size:`` value into bytes."""
+    match = _DMIDECODE_SIZE.match(value.strip())
+    if not match:
+        return None
+    unit = (match.group(2) or "B").upper()
+    return int(match.group(1)) * _DMIDECODE_SCALE[unit]
+
+
+def _lsblk_field(entry: dict, name: str) -> Any:
+    """One lsblk JSON field, whatever case the column header arrived in."""
+    for key in (name, name.upper(), name.capitalize()):
+        if key in entry:
+            return entry[key]
+    return None
+
+
+def _storage_device(entry: dict) -> dict:
+    """One lsblk disk entry as a probe storage device."""
+    try:
+        size_bytes = int(str(_lsblk_field(entry, "size") or 0))
+    except ValueError:
+        size_bytes = 0
+    rota = str(_lsblk_field(entry, "rota") or "").lower()
+    tran = str(_lsblk_field(entry, "tran") or "").lower()
+    if rota in ("1", "true"):
+        medium = "hdd"
+    elif rota in ("0", "false"):
+        medium = "nvme" if tran in ("nvme", "pcie", "pci") else "ssd"
+    else:
+        medium = "other"
+    model = _lsblk_field(entry, "model")
+    serial = _lsblk_field(entry, "serial")
+    name = _lsblk_field(entry, "name")
+    return {
+        "name": str(name or ""),
+        "model": str(model) if model else None,
+        "serial": str(serial) if serial else None,
+        "size_bytes": size_bytes,
+        "medium": medium,
+    }
+
+
+def _pci_slot(value: str) -> str:
+    """Normalize a PCI address to ``bus:device.function`` (no domain)."""
+    parts = value.strip().split(":")
+    if len(parts) == 3:  # domain:bus:device.function
+        parts = parts[1:]
+    return ":".join(parts)
+
+
+def _lspci_display_device(line: str) -> dict | None:
+    """A display/3D controller from ``lspci -mm -nn`` as a probe accelerator.
+
+    ``-mm`` quotes every field. The class code leads the line; the slot is
+    the PCI address among the fields; the model is the last human-readable
+    field (the one carrying a space). Only display-class (03xx) devices are
+    reported — other classes are not accelerators this connector can name.
+    """
+    try:
+        fields = shlex.split(line)
+    except ValueError:
+        return None
+    if not fields or not _PCI_CLASS.fullmatch(fields[0]):
+        return None
+    if not fields[0].lower().startswith("03"):
+        return None
+    slot = next((field for field in fields if _PCI_SLOT.fullmatch(field)), None)
+    model = None
+    for field in reversed(fields[1:]):
+        if field == slot or _PCI_CLASS.fullmatch(field):
+            continue
+        if " " in field and not field.startswith(("[", "0x")):
+            model = field
+            break
+    return {
+        "kind": "gpu",
+        "model": model or "",
+        "memory_bytes": None,
+        "serial": None,
+        "pci_address": _pci_slot(slot) if slot else None,
+    }
 
 
 class SystemIntelligence:
@@ -359,6 +514,252 @@ class SystemIntelligence:
         except Exception as e:
             self.logger.error("Failed to get uptime: error_type=%s", type(e).__name__)
             return "unknown"
+
+    def get_hardware_inventory(self) -> dict:
+        """Hardware facts for the arbora inventory build (row R008.2).
+
+        Runs only the fixed read-only commands of the probe schema — never
+        caller input — and never returns a credential. A host that cannot be
+        reached returns ``{"schema": ..., "reachable": False}``.
+        """
+        try:
+            facts = self._collect_hardware_facts()
+        except Exception as exc:  # noqa: BLE001 - unreachable is a fact, not a crash
+            self.logger.warning(
+                "Hardware probe could not reach the host: error_type=%s",
+                type(exc).__name__,
+            )
+            return {"schema": HARDWARE_PROBE_SCHEMA, "reachable": False}
+        payload: dict[str, Any] = {
+            "schema": HARDWARE_PROBE_SCHEMA,
+            "reachable": True,
+        }
+        payload.update(facts)
+        return payload
+
+    def _collect_hardware_facts(self) -> dict:
+        """One probe object of the ``inventory-probe-system/v1`` schema."""
+        return {
+            "system": self._hardware_system(),
+            # The probe's closed command set carries no OS reads; the schema
+            # admits empty strings here.
+            "os": {"name": "", "version": "", "kernel": "", "architecture": ""},
+            "processors": self._hardware_processors(),
+            "memory_modules": self._hardware_memory_modules(),
+            "memory_total_bytes": self._hardware_memory_total(),
+            "storage_devices": self._hardware_storage(),
+            "network_interfaces": self._hardware_network(),
+            "network_bonds": self._hardware_bonds(),
+            "accelerators": self._hardware_accelerators(),
+        }
+
+    def _hardware_system(self) -> dict:
+        system: dict[str, Any] = {
+            "uuid": None,
+            "serial": None,
+            "manufacturer": None,
+            "model": None,
+        }
+        for field, command in _HWI_DMI_READS:
+            stdout, _stderr, exit_code = self._run(command)
+            if exit_code == 0 and stdout.strip():
+                system[field] = stdout.strip()
+        return system
+
+    def _hardware_processors(self) -> list:
+        stdout, _stderr, exit_code = self._run(_HWI_LSCPU)
+        if exit_code != 0:
+            return []
+        try:
+            payload = json.loads(stdout)
+        except ValueError:
+            return []
+        fields: dict[str, list] = {}
+        for entry in payload.get("lscpu", []):
+            fields[entry.get("field", "")] = entry.get("data", [])
+
+        def first(name: str, default: str = "") -> str:
+            data = fields.get(name) or []
+            return str(data[0]) if data else default
+
+        try:
+            sockets = min(_MAX_SOCKETS, max(1, int(first("Socket(s)", "1"))))
+            cores = int(first("Core(s) per socket", "0"))
+            threads = int(first("Thread(s) per core", "1"))
+        except ValueError:
+            return []
+        model = first("Model name")
+        return [
+            {"socket": socket, "model": model, "cores": cores, "threads": threads}
+            for socket in range(sockets)
+        ]
+
+    def _hardware_memory_modules(self) -> list:
+        """DIMM facts from ``dmidecode -t memory`` when the host allows it."""
+        stdout, _stderr, exit_code = self._run(_HWI_DMIDECODE_MEMORY)
+        if exit_code != 0:
+            return []
+        modules = []
+        for block in re.split(r"\n[ \t]*\n", stdout):
+            if "No Module Installed" in block:
+                continue
+            parsed = {"slot": None, "size_bytes": None, "serial": None, "model": None}
+            for line in block.splitlines():
+                if ":" not in line:
+                    continue
+                key, _, value = line.partition(":")
+                key = key.strip().lstrip("*").strip().lower()
+                value = value.strip()
+                if key == "locator":
+                    parsed["slot"] = value or None
+                elif key == "size":
+                    parsed["size_bytes"] = _dimm_size_bytes(value)
+                elif key.startswith("serial"):
+                    parsed["serial"] = value or None
+                elif key.startswith("part num") or key.startswith("part number"):
+                    parsed["model"] = value or None
+            if parsed["slot"] is None and parsed["size_bytes"] is None:
+                continue
+            modules.append(
+                {
+                    "slot": parsed["slot"] or "",
+                    "size_bytes": parsed["size_bytes"] or 0,
+                    "serial": parsed["serial"],
+                    "model": parsed["model"],
+                }
+            )
+        return modules
+
+    def _hardware_memory_total(self) -> int:
+        stdout, _stderr, exit_code = self._run(_HWI_MEMINFO)
+        if exit_code != 0:
+            return 0
+        for line in stdout.splitlines():
+            if line.startswith("MemTotal:"):
+                parts = line.split()
+                try:
+                    return int(parts[1]) * 1024  # MemTotal is reported in kB
+                except (IndexError, ValueError):
+                    return 0
+        return 0
+
+    def _hardware_storage(self) -> list:
+        stdout, _stderr, exit_code = self._run(_HWI_LSBLK)
+        if exit_code != 0:
+            return []
+        try:
+            payload = json.loads(stdout)
+        except ValueError:
+            return []
+        devices: list[dict] = []
+
+        def walk(entries) -> None:
+            for entry in entries or []:
+                if not isinstance(entry, dict):
+                    continue
+                if str(_lsblk_field(entry, "type") or "").lower() == "disk":
+                    devices.append(_storage_device(entry))
+                walk(entry.get("children"))
+
+        walk(payload.get("blockdevices"))
+        return devices
+
+    def _hardware_network(self) -> list:
+        interfaces = []
+        for name in self._network_interface_names():
+            mac, speed, link = None, None, "unknown"
+            stdout, _stderr, exit_code = self._run(_HWI_NET_ADDRESS.format(name=name))
+            if exit_code == 0 and stdout.strip():
+                mac = stdout.strip()
+            stdout, _stderr, exit_code = self._run(_HWI_NET_SPEED.format(name=name))
+            if exit_code == 0:
+                try:
+                    speed = int(stdout.strip())
+                except ValueError:
+                    speed = None
+            stdout, _stderr, exit_code = self._run(_HWI_NET_OPERSTATE.format(name=name))
+            if exit_code == 0:
+                state = stdout.strip().lower()
+                if state == "up":
+                    link = "up"
+                elif state == "down":
+                    link = "down"
+            interfaces.append(
+                {
+                    "name": name,
+                    "mac": mac,
+                    "speed_megabits": speed,
+                    "link": link,
+                }
+            )
+        return interfaces
+
+    def _hardware_bonds(self) -> list:
+        bonds = []
+        for name in self._network_interface_names():
+            stdout, _stderr, exit_code = self._run(_HWI_BONDING.format(name=name))
+            if exit_code != 0:
+                continue
+            mode, members = "", []
+            for line in stdout.splitlines():
+                if line.startswith("Bonding Mode:"):
+                    mode = line.split(":", 1)[1].strip()
+                elif line.startswith("Slave Interface:"):
+                    member = line.split(":", 1)[1].strip()
+                    if member:
+                        members.append(member)
+            if not mode and not members:
+                continue
+            bonds.append({"name": name, "mode": mode, "members": members})
+        return bonds
+
+    def _hardware_accelerators(self) -> list:
+        accelerators: list[dict] = []
+        covered: set[str] = set()
+        stdout, _stderr, exit_code = self._run(_HWI_NVIDIA_SMI)
+        if exit_code == 0:
+            for line in stdout.splitlines():
+                parts = [part.strip() for part in line.split(",")]
+                if len(parts) < 4 or not parts[0]:
+                    continue
+                try:
+                    memory_bytes = int(parts[1]) * 1_048_576  # MiB, nounits
+                except ValueError:
+                    memory_bytes = None
+                bus = parts[3] or None
+                slot = _pci_slot(bus) if bus else None
+                if slot:
+                    covered.add(slot)
+                accelerators.append(
+                    {
+                        "kind": "gpu",
+                        "model": parts[0],
+                        "memory_bytes": memory_bytes,
+                        "serial": parts[2] or None,
+                        "pci_address": slot,
+                    }
+                )
+        stdout, _stderr, exit_code = self._run(_HWI_LSPCI)
+        if exit_code == 0:
+            for line in stdout.splitlines():
+                entry = _lspci_display_device(line)
+                if entry is None:
+                    continue
+                slot = entry["pci_address"]
+                if slot and slot in covered:
+                    continue
+                accelerators.append(entry)
+        return accelerators
+
+    def _network_interface_names(self) -> list:
+        stdout, _stderr, exit_code = self._run(_HWI_NET_LISTING)
+        if exit_code != 0:
+            return []
+        names = []
+        for name in stdout.split():
+            if _INTERFACE_NAME.fullmatch(name):
+                names.append(name)
+        return names
 
     def discover_services(self) -> dict:
         """

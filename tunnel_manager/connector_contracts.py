@@ -117,6 +117,24 @@ CONTRACTS = (
                     ),
                 ),
             ),
+            ToolStep(
+                tool="tm_pin_host_key",
+                params=("alias",),
+                result=("written",),
+                refusals=(
+                    Refusal(
+                        "ACCESS_DENIED", "the credential lacks access to the operation"
+                    ),
+                    Refusal(
+                        "INVALID_ARGUMENT", "the upstream system rejects the input"
+                    ),
+                    Refusal("NOT_FOUND", "no alias has that name"),
+                    Refusal(
+                        "HOST_KEY_MISMATCH",
+                        "the presented key does not match the operator fingerprint",
+                    ),
+                ),
+            ),
         ),
     ),
     ToolUseContract(
@@ -954,6 +972,23 @@ CONTRACTS = (
                     ),
                 ),
             ),
+            ToolStep(
+                tool="tm_system_get_hardware",
+                params=(
+                    "remote_host",
+                    "username",
+                    "credential_ref",
+                ),
+                result=("schema", "reachable", "system", "storage_devices"),
+                refusals=(
+                    Refusal(
+                        "ACCESS_DENIED", "the credential lacks access to the operation"
+                    ),
+                    Refusal(
+                        "INVALID_ARGUMENT", "the upstream system rejects the input"
+                    ),
+                ),
+            ),
         ),
     ),
     ToolUseContract(
@@ -1289,6 +1324,7 @@ LINKS = (
             "tunnel_manager_add_host",
             "tunnel_manager_remove_host",
             "tunnel_manager_save_inventory",
+            "tm_pin_host_key",
         ),
         prompts=("tunnel-manager-operator", "tunnel-manager-inventory-administrator"),
         skills=("tunnel-manager-host-inventory",),
@@ -1392,6 +1428,7 @@ LINKS = (
             "tm_system_discover_services",
             "tm_system_analyze_logs",
             "tm_system_network_topology",
+            "tm_system_get_hardware",
         ),
         prompts=(
             "tunnel-manager-operator",

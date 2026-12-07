@@ -9,7 +9,7 @@ description: >-
 
 ## Inspect a host
 
-`tm_system_get_info`, `tm_system_discover_services`, `tm_system_analyze_logs` (`log_paths`, `patterns`) and `tm_system_network_topology` take `remote_host` and only read.
+`tm_system_get_info`, `tm_system_discover_services`, `tm_system_analyze_logs` (`log_paths`, `patterns`) and `tm_system_network_topology` take `remote_host` and only read. `tm_system_get_hardware` (`remote_host`, `credential_ref`) reads the host's hardware facts for the inventory build and returns one `inventory-probe-system/v1` object; a host that cannot be reached comes back with `reachable` false.
 
 ## Track an operation
 

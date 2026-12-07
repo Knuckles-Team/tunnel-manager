@@ -418,6 +418,8 @@ def _arguments(paths: dict[str, str]) -> dict[str, dict[str, Any]]:
             "patterns": ["a"],
         },
         "tm_system_network_topology": dict(system),
+        "tm_system_get_hardware": {**system, "credential_ref": ""},
+        "tm_pin_host_key": {"alias": ALIAS},
         "tm_file_recursive_ops": {
             **files,
             "operation": "list",
@@ -743,13 +745,19 @@ async def _destructive_flow(
         await _pace()
         if elicits:
             removed = await client.call_tool(
-                "tunnel_manager_remove_host", {"alias": alias}, raise_on_error=False, meta=_APPROVED
+                "tunnel_manager_remove_host",
+                {"alias": alias},
+                raise_on_error=False,
+                meta=_APPROVED,
             )
             assert not removed.is_error, f"{label}: {removed.content}"
             assert not await present()
             return
         refused = await client.call_tool(
-            "tunnel_manager_remove_host", {"alias": alias}, raise_on_error=False, meta=_APPROVED
+            "tunnel_manager_remove_host",
+            {"alias": alias},
+            raise_on_error=False,
+            meta=_APPROVED,
         )
         assert not refused.is_error, f"{label}: {refused.content}"
         assert refused.structured_content["cancelled"] is True
@@ -759,7 +767,8 @@ async def _destructive_flow(
         confirmed_call = await client.call_tool(
             "tunnel_manager_remove_host",
             {"alias": alias, "confirm": True},
-            raise_on_error=False, meta=_APPROVED,
+            raise_on_error=False,
+            meta=_APPROVED,
         )
         assert not confirmed_call.is_error, f"{label}: {confirmed_call.content}"
         assert not await present()
@@ -842,7 +851,10 @@ async def test_stdio_operation_cancel_is_refused_then_confirmed(
     )
     async with Client(transport, timeout=CALL_TIMEOUT) as client:
         refused = await client.call_tool(
-            "tm_operation_cancel", {"operation_id": "none"}, raise_on_error=False, meta=_APPROVED
+            "tm_operation_cancel",
+            {"operation_id": "none"},
+            raise_on_error=False,
+            meta=_APPROVED,
         )
         assert not refused.is_error
         assert refused.structured_content["status"] == "cancelled"
@@ -851,7 +863,8 @@ async def test_stdio_operation_cancel_is_refused_then_confirmed(
         confirmed_call = await client.call_tool(
             "tm_operation_cancel",
             {"operation_id": "none", "confirm": True},
-            raise_on_error=False, meta=_APPROVED,
+            raise_on_error=False,
+            meta=_APPROVED,
         )
         assert not confirmed_call.is_error
         assert confirmed_call.structured_content.get("status") != "cancelled"

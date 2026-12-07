@@ -17,6 +17,7 @@
     "kind": "business-role",
     "business_role": "host inventory administrator",
     "tools": [
+      "tm_pin_host_key",
       "tunnel_ingest_hosts",
       "tunnel_manager_add_host",
       "tunnel_manager_get_host",
@@ -38,6 +39,7 @@
     },
     "guardrails": {
       "approval_required": [
+        "tm_pin_host_key",
         "tunnel_manager_remove_host"
       ],
       "never": [

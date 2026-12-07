@@ -56,7 +56,10 @@ from tunnel_manager.tunnel_manager import (
     HostManager,
     Tunnel,
     _known_hosts_file,
+    append_known_host_key,
     default_inventory_path,
+    fingerprints_match,
+    inspect_known_host_key,
     remove_known_host_key,
 )
 
@@ -532,6 +535,77 @@ def resolve_single_host(
         "target": target,
     }
     return [entry], {}
+
+
+def _pin_host_key(alias: str) -> dict:
+    """The ``tm_pin_host_key`` body: capture, compare, append-on-match only.
+
+    First contact pins the host key against the operator fingerprint (R006):
+    the presented key is read through a transport-level key exchange, and
+    the entry's known-hosts file changes only when its SHA-256 fingerprint
+    matches exactly. A missing fingerprint, a mismatch or a different key
+    already on file all refuse without writing. Key material is never
+    logged; the trust decision stays with the operator-supplied fingerprint.
+    """
+    details = {"alias": alias}
+    try:
+        config = host_manager.get_host(alias)
+    except PermissionError as exc:
+        return target_refusal(exc, details)
+    if config is None:
+        message = f"Unknown host alias: {alias}"
+        return ResponseBuilder.build(400, message, details, errors=[message])
+    if not config.known_hosts_file:
+        message = "The inventory entry carries no known_hosts_file to pin into"
+        return ResponseBuilder.build(400, message, details, errors=[message])
+    fingerprint = (config.host_key_fingerprint or "").strip()
+    if not fingerprint:
+        message = (
+            "The inventory entry carries no host_key_fingerprint; obtain the "
+            "SHA-256 fingerprint out of band and add it before pinning"
+        )
+        return ResponseBuilder.build(409, message, details, errors=[message])
+
+    tunnel = Tunnel(
+        remote_host=config.hostname,
+        username=config.user,
+        port=config.port,
+        identity_file=config.identity_file or config.key_path,
+        known_hosts_file=config.known_hosts_file,
+    )
+    try:
+        key = tunnel.capture_host_key()
+    except Exception as exc:  # noqa: BLE001 - an unreachable host is a refusal
+        logger.warning(
+            "Host key pin could not read the presented key: error_type=%s",
+            type(exc).__name__,
+        )
+        message = "Could not reach the host to read its presented key"
+        return ResponseBuilder.build(502, message, details, errors=[message])
+
+    if not fingerprints_match(key, fingerprint):
+        message = (
+            "Refused: the presented host key does not match the operator "
+            "fingerprint; nothing was written"
+        )
+        return ResponseBuilder.build(409, message, details, errors=[message])
+
+    state = inspect_known_host_key(
+        config.known_hosts_file, config.hostname, config.port, key
+    )
+    if state == "conflict":
+        message = (
+            "Refused: the known-hosts file already holds a different key for "
+            "this host; nothing was written"
+        )
+        return ResponseBuilder.build(409, message, details, errors=[message])
+    if state == "match":
+        return ResponseBuilder.build(
+            200, "Host key already pinned", {**details, "written": False}
+        )
+    append_known_host_key(config.known_hosts_file, config.hostname, config.port, key)
+    logger.info("Pinned the host key at first contact")
+    return ResponseBuilder.build(200, "Host key pinned", {**details, "written": True})
 
 
 def _resolve_host(
@@ -4172,6 +4246,32 @@ def register_inventory_tools(mcp: FastMCP):
             },
         )
 
+    @mcp.tool(
+        name="tm_pin_host_key",
+        description=(
+            "Pin an inventory host's SSH key at first contact: read the key "
+            "the host presents and append it to the entry's known-hosts file "
+            "only when its SHA-256 fingerprint exactly matches the "
+            "operator-supplied host_key_fingerprint. A mismatch, a missing "
+            "fingerprint or a different key already on file refuses without "
+            "writing. Never logs a key."
+        ),
+        tags={"inventory", "granular", "gated", "host-key"},
+        annotations={
+            "title": "Pin Host Key",
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+    )
+    async def tm_pin_host_key(
+        alias: str = Field(description="Inventory host alias to pin."),
+        ctx: Context = Field(description="MCP context.", default=None),
+    ) -> dict:
+        """First-contact pin against the operator fingerprint (one host)."""
+        return await run_blocking(_pin_host_key, alias)
+
 
 async def _tm_operations_start(
     action: str,
@@ -4730,11 +4830,24 @@ async def _tm_system_network_topology(
     )
 
 
+async def _tm_system_get_hardware(
+    intelligence, remote_host: str, log_paths: list, patterns: list
+) -> dict:
+    """``tm_system`` ``get_hardware`` — the arbora inventory-build probe.
+
+    Returns the probe object itself (schema ``inventory-probe-system/v1``),
+    not a ResponseBuilder envelope: the contract names the tool result as
+    one object. A host that cannot be reached carries ``reachable`` false.
+    """
+    return await run_blocking(intelligence.get_hardware_inventory)
+
+
 _TM_SYSTEM_ACTIONS = {
     "get_info": _tm_system_get_info,
     "discover_services": _tm_system_discover_services,
     "analyze_logs": _tm_system_analyze_logs,
     "network_topology": _tm_system_network_topology,
+    "get_hardware": _tm_system_get_hardware,
 }
 
 
@@ -4749,7 +4862,8 @@ async def _tm_system_dispatch(
             f"Unknown action: {action}",
             {"action": action},
             errors=[
-                "Valid: get_info, discover_services, analyze_logs, network_topology"
+                "Valid: get_info, discover_services, analyze_logs, "
+                "network_topology, get_hardware"
             ],
         )
     return await handler(intelligence, remote_host, log_paths, patterns)
@@ -4760,12 +4874,22 @@ def register_system_tools(mcp: FastMCP):
 
     async def _tm_system_routed(
         action: str = Field(
-            description="Action: 'get_info', 'discover_services', 'analyze_logs', 'network_topology'"
+            description=(
+                "Action: 'get_info', 'discover_services', 'analyze_logs', "
+                "'network_topology', 'get_hardware'"
+            )
         ),
         remote_host: str = Field(description="Remote host."),
         username: str = Field(default="", description="SSH username."),
         password_ref: str = Field(
             default="", description="Runtime secret reference for the SSH password."
+        ),
+        credential_ref: str = Field(
+            default="",
+            description=(
+                "Runtime credential reference for the SSH connection "
+                "(tm_system_get_hardware)."
+            ),
         ),
         identity_file: str = Field(default="", description="SSH identity file path."),
         log_paths: list[str] = Field(
@@ -4779,14 +4903,20 @@ def register_system_tools(mcp: FastMCP):
         """Remote system intelligence via SSH."""
         resolved = resolve_action(
             action,
-            ["get_info", "discover_services", "analyze_logs", "network_topology"],
+            [
+                "get_info",
+                "discover_services",
+                "analyze_logs",
+                "network_topology",
+                "get_hardware",
+            ],
             service="tunnel-manager",
         )
         if isinstance(resolved, dict):
             return resolved
         action = resolved
         try:
-            password = resolve_secret_ref(password_ref)
+            password = resolve_secret_ref(password_ref or credential_ref)
             tunnel = open_tunnel(
                 resolve_target(
                     remote_host,
@@ -4853,6 +4983,42 @@ def register_system_tools(mcp: FastMCP):
                 "identity_file": identity_file,
                 "log_paths": log_paths,
                 "patterns": patterns,
+                "ctx": ctx,
+            },
+        )
+
+    @mcp.tool(
+        name="tm_system_get_hardware",
+        description=(
+            "Read the host's hardware facts for the inventory build "
+            "(tm_system). Fixed read-only commands; the result is one "
+            "inventory-probe-system/v1 object and never a credential."
+        ),
+        tags={"system", "granular", "gated", "split-action", "system_intelligence"},
+        annotations={
+            "title": "Get Hardware",
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": True,
+        },
+    )
+    async def tm_system_get_hardware(
+        remote_host: str = Field(description="Remote host (the first address)."),
+        credential_ref: str = Field(
+            description="Runtime credential reference for the SSH connection."
+        ),
+        username: str = Field(default="", description="SSH username."),
+        ctx: Context = Field(description="MCP context.", default=None),
+    ) -> dict:
+        """Read the hardware facts (one operation of tm_system)."""
+        return await call_routed(
+            _tm_system_routed,
+            "get_hardware",
+            {
+                "remote_host": remote_host,
+                "credential_ref": credential_ref,
+                "username": username,
                 "ctx": ctx,
             },
         )

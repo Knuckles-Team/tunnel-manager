@@ -21,6 +21,10 @@ class HostConfig(BaseModel):
     proxy_command: str | None = None
     key_path: str | None = None
     known_hosts_file: str | None = None
+    #: The operator-obtained SHA-256 fingerprint the first contact is pinned
+    #: against (CONN-TUNNEL-MANAGER-INVENTORY-R006); ``tm_pin_host_key``
+    #: compares the presented key against it before any write.
+    host_key_fingerprint: str | None = None
 
     # Extra config mapped dynamically from arbitrary kwargs in YAML
     extra_config: dict[str, str] = Field(default_factory=dict)

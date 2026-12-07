@@ -11,11 +11,11 @@ Once [deployed](deployment.md), the server serves one typed tool per operation:
 
 | Area | Tools |
 |---|---|
-| Host inventory | `tunnel_manager_list_hosts`, `tunnel_manager_get_host`, `tunnel_manager_add_host`, `tunnel_manager_remove_host`, `tunnel_manager_load_inventory`, `tunnel_manager_save_inventory`, `tunnel_ingest_hosts` |
+| Host inventory | `tunnel_manager_list_hosts`, `tunnel_manager_get_host`, `tunnel_manager_add_host`, `tunnel_manager_remove_host`, `tunnel_manager_load_inventory`, `tunnel_manager_save_inventory`, `tm_pin_host_key`, `tunnel_ingest_hosts` |
 | One host | `tm_remote_run_command`, `tm_remote_send_file`, `tm_remote_receive_file`, `tm_remote_check_ssh`, `tm_remote_test_key_auth`, `tm_remote_setup_passwordless`, `tm_remote_copy_ssh_config`, `tm_remote_rotate_key`, `tm_remote_remove_host_key` |
 | A group | `tm_inventory_run_command`, `tm_inventory_send_file`, `tm_inventory_receive_file`, `tm_inventory_configure_key_auth`, `tm_inventory_mesh_bootstrap`, `tm_inventory_copy_ssh_config`, `tm_inventory_rotate_key` |
 | Operations | `tm_operation_start`, `tm_operation_get_progress`, `tm_operation_get_metrics`, `tm_operation_list_sessions`, `tm_operation_cancel` |
-| System | `tm_system_get_info`, `tm_system_discover_services`, `tm_system_analyze_logs`, `tm_system_network_topology` |
+| System | `tm_system_get_info`, `tm_system_discover_services`, `tm_system_analyze_logs`, `tm_system_network_topology`, `tm_system_get_hardware` |
 | Files | `tm_file_content_search`, `tm_file_diff_compare`, `tm_file_backup`, `tm_file_watch`, `tm_file_recursive_ops` |
 | Security | `tm_security_security_audit`, `tm_security_access_control_audit`, `tm_security_compliance_check`, `tm_security_vulnerability_scan` |
 

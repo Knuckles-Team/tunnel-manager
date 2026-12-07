@@ -37,6 +37,7 @@
       "tm_remote_send_file",
       "tm_system_analyze_logs",
       "tm_system_discover_services",
+      "tm_system_get_hardware",
       "tm_system_get_info",
       "tm_system_network_topology"
     ],
