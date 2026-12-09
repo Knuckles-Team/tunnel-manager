@@ -387,7 +387,7 @@ async def confirmed(ctx: Any, action_description: str) -> bool:
         return True
     try:
         return await ctx_confirm_destructive(ctx, action_description) is True
-    except Exception as exc:  # noqa: BLE001 - no elicitation: refuse, do not fail
+    except Exception as exc:  # no elicitation: refuse, do not fail
         logger.warning("confirmation unavailable (%s); pass confirm=true", exc)
         return False
 
@@ -583,7 +583,7 @@ def _pin_host_key(alias: str) -> dict:
     )
     try:
         key = tunnel.capture_host_key()
-    except Exception as exc:  # noqa: BLE001 - an unreachable host is a refusal
+    except Exception as exc:  # an unreachable host is a refusal
         logger.warning(
             "Host key pin could not read the presented key: error_type=%s",
             type(exc).__name__,

@@ -1325,12 +1325,12 @@ class Tunnel:
             for channel in channels:
                 try:
                     channel.close()
-                except Exception:  # noqa: BLE001 - teardown never masks the cause
+                except Exception:  # teardown never masks the cause
                     pass
             for client in clients:
                 try:
                     client.close()
-                except Exception:  # noqa: BLE001 - teardown never masks the cause
+                except Exception:  # teardown never masks the cause
                     pass
             raise
 
@@ -1736,7 +1736,7 @@ class Tunnel:
         for client in self._jump_clients:
             try:
                 client.close()
-            except Exception:  # noqa: BLE001 - teardown never fails a close
+            except Exception:  # teardown never fails a close
                 pass
         self._jump_clients = []
 
@@ -1873,7 +1873,11 @@ class Tunnel:
 
     def _apply_rotated_keys_file(self, content: str) -> None:
         """Push ``content`` as the host's authorized_keys via a temp file."""
-        remote_temp = f"/tmp/.authorized_keys.{secrets.token_hex(16)}"  # nosec B108
+        # Staged inside the account's own .ssh directory (relative to the home
+        # directory both SFTP and the login shell start in), so the move onto
+        # authorized_keys stays on one filesystem and the file is never
+        # visible in a shared temporary directory.
+        remote_temp = f".ssh/.authorized_keys.{secrets.token_hex(16)}"
         self._push_authorized_keys_file(content, remote_temp)
         self._apply_rotated_authorized_keys(remote_temp)
 

@@ -524,7 +524,7 @@ class SystemIntelligence:
         """
         try:
             facts = self._collect_hardware_facts()
-        except Exception as exc:  # noqa: BLE001 - unreachable is a fact, not a crash
+        except Exception as exc:  # unreachable is a fact, not a crash
             self.logger.warning(
                 "Hardware probe could not reach the host: error_type=%s",
                 type(exc).__name__,
