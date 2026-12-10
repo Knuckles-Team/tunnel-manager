@@ -36,6 +36,7 @@ from scion_sdk.privacy import sanitize_tool_response
 from scion_sdk.progress import ctx_progress
 
 from tunnel_manager.advanced_file_manager import AdvancedFileManager
+from tunnel_manager.connection_pool import POOL
 from tunnel_manager.connection_security import (
     describe_error,
     generate_key_pair,
@@ -489,20 +490,41 @@ def resolve_target(
 
 
 def open_tunnel(target: dict) -> Tunnel:
-    """The :class:`Tunnel` for a :func:`resolve_target` result."""
-    return Tunnel(
-        remote_host=target["hostname"],
-        username=target.get("user"),
-        password=target.get("password"),
-        port=target.get("port") or 22,
-        identity_file=target.get("identity_file"),
-        certificate_file=target.get("certificate_file"),
-        proxy_command=target.get("proxy_command"),
-        known_hosts_file=target.get("known_hosts_file"),
-        jump_host=target.get("jump_host"),
-        jump_lookup=host_manager.get_host,
-        ssh_config_file=target.get("ssh_config_file")
-        or os.path.expanduser("~/.ssh/config"),
+    """The pooled :class:`Tunnel` for a :func:`resolve_target` result.
+
+    One live connection per connection identity is reused for the session; see
+    :mod:`tunnel_manager.connection_pool`."""
+    ssh_config_file = target.get("ssh_config_file") or os.path.expanduser(
+        "~/.ssh/config"
+    )
+    jump_host = target.get("jump_host")
+    key = (
+        target["hostname"],
+        target.get("user"),
+        target.get("password"),
+        target.get("port") or 22,
+        target.get("identity_file"),
+        target.get("certificate_file"),
+        target.get("proxy_command"),
+        target.get("known_hosts_file"),
+        repr(jump_host),
+        ssh_config_file,
+    )
+    return POOL.acquire(
+        key,
+        lambda: Tunnel(
+            remote_host=target["hostname"],
+            username=target.get("user"),
+            password=target.get("password"),
+            port=target.get("port") or 22,
+            identity_file=target.get("identity_file"),
+            certificate_file=target.get("certificate_file"),
+            proxy_command=target.get("proxy_command"),
+            known_hosts_file=target.get("known_hosts_file"),
+            jump_host=jump_host,
+            jump_lookup=host_manager.get_host,
+            ssh_config_file=ssh_config_file,
+        ),
     )
 
 

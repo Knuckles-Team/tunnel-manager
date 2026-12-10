@@ -45,3 +45,13 @@ def grant_broad_access():
             os.chmod(path, 0o622 if write else 0o644)
 
     return grant
+
+
+@pytest.fixture(autouse=True)
+def _empty_connection_pool():
+    """No pooled tunnel outlives the test that built it."""
+    from tunnel_manager.connection_pool import POOL
+
+    POOL.close_all()
+    yield
+    POOL.close_all()

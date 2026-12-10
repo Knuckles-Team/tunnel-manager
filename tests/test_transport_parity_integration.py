@@ -48,6 +48,7 @@ ISSUER = "https://idp.example.invalid/realms/homelab"
 AUDIENCE = "agent-services"
 ALIAS = "simhost"
 SPEC = "CONN-TUNNEL-MANAGER-SDK-R005"
+pytestmark = pytest.mark.live_server
 CALL_TIMEOUT = 90
 # The server limits each non-local actor to 10 requests/s (burst 20). A sweep of
 # ~45 fast calls would exceed that and be refused, so calls start at least this
