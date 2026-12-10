@@ -9,6 +9,7 @@ The `tunnel-manager-mcp` server serves its packaged skills, prompts and ontology
 ## Delivery mapping
 
 Component: tunnel-manager connector
+Part: conn.infra.tunnel-manager — tunnel-manager
 
 Code: ../../tunnel_manager/__init__.py
 
