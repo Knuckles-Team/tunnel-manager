@@ -94,8 +94,8 @@ async def test_ingest_hosts_maps_host_group_and_key(ingest):
     by_id = _by_id(request)
     host = by_id["tunnel:host:app-node"]
     assert host.mapping_reference.endswith("#Host")
-    # the SDK's PersistencePrivacyGuard redacts IP-shaped values.
-    assert host.payload["hostname"] == "[REDACTED_LOCATION]"
+    # the guard decides from the record's ontology class: a Host's address is kept.
+    assert host.payload["hostname"] == "192.0.2.14"
     assert host.payload["sshUser"] == "operator"
     assert host.payload["sshPort"] == 22
     assert host.payload["identityFile"] == "~/.ssh/id_shared"
