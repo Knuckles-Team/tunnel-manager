@@ -175,6 +175,7 @@ async def test_empty_native_ingest_is_rejected(ingest):
         await ingest_entities([], ingest=service)
 
 
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-INVENTORY-R009")
 async def test_a_hosts_address_is_inventory_but_other_records_stay_redacted(ingest):
     """The guard decides from the record class; only infrastructure keeps its address."""
     service, transport = ingest
@@ -193,6 +194,7 @@ async def test_a_hosts_address_is_inventory_but_other_records_stay_redacted(inge
     assert by_id["u"].payload["hostname"] == "[REDACTED_LOCATION]"
 
 
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-INVENTORY-R009")
 async def test_a_host_still_redacts_personal_and_secret_values(ingest):
     service, transport = ingest
     await ingest_entities(

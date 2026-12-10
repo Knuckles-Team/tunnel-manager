@@ -27,3 +27,4 @@ Run `uv run pytest tests` and `pre-commit run --all-files` from the repository r
 - `CONN-TUNNEL-MANAGER-INVENTORY-R008.2`: `tests/test_system_hardware.py::test_hardware_payload_matches_the_probe_schema` (planned; the owning change adds the test)
 - `CONN-TUNNEL-MANAGER-INVENTORY-R008.3`: `tests/test_system_hardware.py::test_served_tool_set_lists_the_hardware_tool` (planned; the owning change adds the test)
 - `CONN-TUNNEL-MANAGER-INVENTORY-R008.4`: `tests/test_system_hardware.py::test_served_hardware_tool_returns_the_probe_schema` (planned; the owning change adds the test)
+- `CONN-TUNNEL-MANAGER-INVENTORY-R009`: `tests/test_kg_ingest.py::test_a_hosts_address_is_inventory_but_other_records_stay_redacted`, `tests/test_kg_ingest.py::test_a_host_still_redacts_personal_and_secret_values`

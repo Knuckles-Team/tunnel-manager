@@ -15,3 +15,4 @@ Each task line reads `- [x] T001 [P] [US1] <ID>-R012.4 description`. Tasks run p
 - [ ] T009 [US1] CONN-TUNNEL-MANAGER-INVENTORY-R008.2 Hardware facts tool.
 - [ ] T010 [US1] CONN-TUNNEL-MANAGER-INVENTORY-R008.3 Wiring.
 - [ ] T011 [US1] CONN-TUNNEL-MANAGER-INVENTORY-R008.4 Hot-path proof: the served tool returns the schema.
+- [ ] T012 [US1] CONN-TUNNEL-MANAGER-INVENTORY-R009 A host's address is inventory data; credentials and personal values stay redacted.
