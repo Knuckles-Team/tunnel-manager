@@ -173,3 +173,43 @@ async def test_empty_native_ingest_is_rejected(ingest):
     service, _ = ingest
     with pytest.raises(IngestError, match="at least one entity"):
         await ingest_entities([], ingest=service)
+
+
+async def test_a_hosts_address_is_inventory_but_other_records_stay_redacted(ingest):
+    """The guard decides from the record class; only infrastructure keeps its address."""
+    service, transport = ingest
+    await ingest_entities(
+        [
+            {"id": "h", "node_type": "Host", "hostname": "192.0.2.14"},
+            {"id": "p", "node_type": "Person", "hostname": "192.0.2.14"},
+            {"id": "u", "node_type": "Unclassified", "hostname": "192.0.2.14"},
+        ],
+        [],
+        ingest=service,
+    )
+    by_id = _by_id(transport.requests[0])
+    assert by_id["h"].payload["hostname"] == "192.0.2.14"
+    assert by_id["p"].payload["hostname"] == "[REDACTED_LOCATION]"
+    assert by_id["u"].payload["hostname"] == "[REDACTED_LOCATION]"
+
+
+async def test_a_host_still_redacts_personal_and_secret_values(ingest):
+    service, transport = ingest
+    await ingest_entities(
+        [
+            {
+                "id": "h",
+                "node_type": "Host",
+                "hostname": "192.0.2.14",
+                "ip_address": "192.0.2.15",
+                "password": "-".join(("fixture", "credential")),
+                "note": "reach 192.0.2.16 or ops@example.invalid",
+            }
+        ],
+        [],
+        ingest=service,
+    )
+    payload = _by_id(transport.requests[0])["h"].payload
+    assert payload["ip_address"] == "[REDACTED_PERSON]"
+    assert payload["password"] == "[REDACTED_SECRET]"
+    assert payload["note"] == "reach [REDACTED_IPV4] or [REDACTED_EMAIL]"
