@@ -483,7 +483,7 @@ def _bounded_text(
         if config.password_ref:
             try:
                 resolved_password = config.resolved_password()
-            except Exception:  # noqa: BLE001 - never expose secret resolution details
+            except Exception:  # never expose secret resolution details
                 resolved_password = None
             if resolved_password:
                 replacements.append(resolved_password)
@@ -546,7 +546,7 @@ class HostInventory:
             raise RemoteTargetError(
                 f"remote target authorization failed: {exc}"
             ) from exc
-        except Exception as exc:  # noqa: BLE001 - do not leak inventory details
+        except Exception as exc:  # do not leak inventory details
             raise RemoteTargetError(
                 "remote target authorization failed: inventory could not be read"
             ) from exc
@@ -556,7 +556,7 @@ class HostInventory:
             )
         try:
             return config if isinstance(config, HostConfig) else HostConfig(**config)
-        except Exception as exc:  # noqa: BLE001 - malformed inventory is not public
+        except Exception as exc:  # malformed inventory is not public
             raise RemoteTransportError(
                 "remote inventory configuration is invalid"
             ) from exc
@@ -776,10 +776,10 @@ class TunnelCommandExecutor:
             if transport is not None:
                 try:
                     transport.close()
-                except Exception:  # noqa: BLE001 - cleanup is reflected, not exposed
+                except Exception:  # cleanup is reflected, not exposed
                     cleanup_ok = False
 
-        if result is None:  # pragma: no cover - defensive invariant
+        if result is None:  # defensive invariant
             result = self._failure_result(
                 parsed_context,
                 started,

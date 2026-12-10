@@ -11,7 +11,7 @@ def _default(param: inspect.Parameter) -> Any:
     default = param.default
     if isinstance(default, FieldInfo):
         if default.default_factory is not None:
-            return default.default_factory()  # type: ignore[call-arg]
+            return default.default_factory()
         return None if default.is_required() else default.default
     return None if default is inspect.Parameter.empty else default
 

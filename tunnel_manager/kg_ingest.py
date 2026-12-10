@@ -109,7 +109,7 @@ def _host_to_dict(host: Any) -> dict[str, Any]:
     if hasattr(host, "model_dump"):
         try:
             return host.model_dump(exclude_unset=False)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             logger.debug(
                 "Host normalization recovery: error_type=%s", type(exc).__name__
             )

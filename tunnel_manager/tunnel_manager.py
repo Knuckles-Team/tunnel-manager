@@ -1502,7 +1502,7 @@ class Tunnel:
     def _run_remote_command(self, command, command_timeout) -> CommandResult:
         _stdin, stdout, stderr = self.ssh_client.exec_command(
             command, timeout=command_timeout
-        )  # nosec B601
+        )
         channel = stdout.channel
         channel.settimeout(command_timeout)
         output_limit = max_output_bytes()

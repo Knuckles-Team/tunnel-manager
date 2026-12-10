@@ -33,7 +33,7 @@ for module_name in CORE_MODULES:
 # Stable structured remote-execution seam.  Keep the export list explicit so
 # importing the package does not expose HostConfig/transport implementation
 # details from this adapter.
-from .remote_execution import (  # noqa: E402
+from .remote_execution import (
     AuthorizedTarget,
     ExecutionOutcome,
     FailureClass,

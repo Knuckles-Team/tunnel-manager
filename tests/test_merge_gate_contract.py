@@ -8,7 +8,7 @@ from pathlib import Path
 REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPOSITORY_ROOT / "scripts"))
 
-import check_env_var_drift  # noqa: E402
+import check_env_var_drift
 
 
 def test_resource_limit_family_is_visible_to_env_drift_scanner() -> None:

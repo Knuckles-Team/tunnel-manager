@@ -67,8 +67,8 @@ def _bounded_env_int(
 # The setting name is composed at runtime from a stable group and a reviewed suffix
 # family.  Publishing the family keeps the env-drift gate aware of these genuine reads
 # without duplicating the configuration names at each scanner call site.
-_bounded_env_int.dynamic_env_prefix_arg = "setting_group"  # type: ignore[attr-defined]
-_bounded_env_int.dynamic_env_suffixes = _RESOURCE_LIMIT_SUFFIXES  # type: ignore[attr-defined]
+_bounded_env_int.dynamic_env_prefix_arg = "setting_group"
+_bounded_env_int.dynamic_env_suffixes = _RESOURCE_LIMIT_SUFFIXES
 
 
 def max_command_chars() -> int:

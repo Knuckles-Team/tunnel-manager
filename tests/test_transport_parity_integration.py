@@ -24,6 +24,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -53,6 +54,8 @@ CALL_TIMEOUT = 90
 # far apart: half the sustained limit, whatever the machine's speed.
 MIN_CALL_SPACING = 0.2
 _last_call = [0.0]
+# System directories the simulated host remaps into its own tree.
+_SYSTEM_PATH = re.compile(r"(?<![\w/.~-])/(etc|root|home)(?![\w.-])")
 
 
 async def _pace() -> None:
@@ -75,6 +78,11 @@ class _SSHHost:
     def __init__(self, root: Path) -> None:
         self.remote_home = root / "remote-home"
         self.remote_home.mkdir()
+        # The simulated host has its own small system tree: commands that scan
+        # /etc, /root or /home must never walk the machine running the test.
+        self.system_root = root / "sim-root"
+        for name in ("etc", "root", "home"):
+            (self.system_root / name).mkdir(parents=True)
         (self.remote_home / ".ssh").mkdir(mode=0o700)
         self.host_key = asyncssh.generate_private_key("ssh-ed25519")
         self.client_key = asyncssh.generate_private_key("ssh-ed25519")
@@ -99,7 +107,10 @@ class _SSHHost:
         proc = await asyncio.create_subprocess_exec(
             sh,
             "-c",
-            process.command or "true",
+            _SYSTEM_PATH.sub(
+                lambda match: f"{self.system_root.as_posix()}/{match.group(1)}",
+                process.command or "true",
+            ),
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
@@ -163,7 +174,7 @@ def _jwks(keys: RSAKeyPair) -> dict[str, Any]:
     from cryptography.hazmat.primitives import serialization
 
     public = serialization.load_pem_public_key(keys.public_key.encode())
-    numbers = public.public_numbers()  # type: ignore[union-attr]
+    numbers = public.public_numbers()
 
     def b64(value: int) -> str:
         raw = value.to_bytes((value.bit_length() + 7) // 8, "big")
@@ -187,7 +198,7 @@ def _serve_jwks(document: dict[str, Any]) -> tuple[HTTPServer, str]:
     body = json.dumps(document).encode()
 
     class Handler(BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802 - http.server API
+        def do_GET(self) -> None:  # http.server API
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.end_headers()
@@ -500,7 +511,7 @@ async def _sweep(client: Client[Any], paths: dict[str, str]) -> dict[str, str]:
             result = await asyncio.wait_for(
                 client.call_tool(name, args, raise_on_error=False), CALL_TIMEOUT
             )
-        except Exception as exc:  # noqa: BLE001 - recorded, then compared
+        except Exception as exc:  # recorded, then compared
             result = exc
         outcomes[name] = _outcome(result)
         if name in _EXPECT_STDOUT:
