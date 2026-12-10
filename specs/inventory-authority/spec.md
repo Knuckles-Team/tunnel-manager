@@ -50,6 +50,7 @@ Out of scope: owning a workspace repository manifest, discovering a particular o
 ## Delivery mapping
 
 Component: tunnel-manager connector
+Part: conn.infra.tunnel-manager — tunnel-manager
 
 Code: ../../tunnel_manager/__init__.py
 

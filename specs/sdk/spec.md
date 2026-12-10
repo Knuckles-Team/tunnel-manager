@@ -15,6 +15,7 @@ Search: `git grep -n "SDK" -- specs` found no row that owns SDK capability use i
 ## Delivery mapping
 
 Component: tunnel-manager connector
+Part: conn.infra.tunnel-manager — tunnel-manager
 
 Code: ../../tunnel_manager/__init__.py
 
