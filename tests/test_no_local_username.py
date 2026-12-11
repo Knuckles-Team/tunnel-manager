@@ -21,6 +21,7 @@ def _no_local_user(monkeypatch):
     monkeypatch.setattr(getpass, "getuser", boom)
 
 
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-INVENTORY-R003")
 def test_tunnel_uses_explicit_user_without_local_username(monkeypatch, tmp_path):
     _no_local_user(monkeypatch)
     t = Tunnel(
@@ -48,6 +49,7 @@ def _run_command_args(**given):
     return args
 
 
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-INVENTORY-R003")
 def test_tool_error_path_logs_cause(monkeypatch, caplog):
     import asyncio
 
