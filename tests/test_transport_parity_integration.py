@@ -591,6 +591,7 @@ _UNKNOWN = {
 # ---------------------------------------------------------------------- tests
 @pytest.mark.spec(SPEC)
 @pytest.mark.timeout(900)
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R005.2")
 async def test_stdio_serves_every_tool(world: _World) -> None:
     paths = world.client_home("stdio")
     transport = StdioTransport(
@@ -659,6 +660,7 @@ def _jwt_argv(world: _World, port: int) -> list[str]:
 
 @pytest.mark.spec(SPEC)
 @pytest.mark.timeout(900)
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R005.2")
 async def test_http_with_jwt_serves_every_tool_identically(world: _World) -> None:
     paths = world.client_home("http-jwt")
     port = _free_port()

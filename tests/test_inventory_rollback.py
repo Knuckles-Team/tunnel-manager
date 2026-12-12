@@ -7,6 +7,7 @@ import pytest
 from tunnel_manager.tunnel_manager import HostManager
 
 
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-INVENTORY-R004")
 def test_failed_add_host_does_not_leave_a_ghost(tmp_path, monkeypatch):
     manager = HostManager(config_file=str(tmp_path / "inventory.yml"))
     manager.hosts = {"keep": {"hostname": "192.0.2.1", "user": "u"}}

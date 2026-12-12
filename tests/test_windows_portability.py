@@ -132,3 +132,21 @@ def test_windows_backslash_executable_survives_paramiko_split(monkeypatch):
     with patch("paramiko.proxy.subprocess.Popen") as popen:
         paramiko.ProxyCommand(command)
     assert popen.call_args.args[0] == [exe, "proxy", "ssh", "u@h:22"]
+
+
+def test_package_imports_no_posix_only_modules():
+    """No module of the package imports a POSIX-only module (SDK-R006)."""
+    import ast
+
+    banned = {"pwd", "grp", "fcntl", "termios", "resource"}
+    root = Path(cs.__file__).parent
+    for source in sorted(root.rglob("*.py")):
+        tree = ast.parse(source.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                names = {a.name.split(".")[0] for a in node.names}
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                names = {node.module.split(".")[0]}
+            else:
+                continue
+            assert not names & banned, f"{source} imports a POSIX-only module"

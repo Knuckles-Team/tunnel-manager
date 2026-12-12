@@ -109,6 +109,7 @@ async def test_async_tunnel_fails_before_connect_without_trust_file(
     mock_connect.assert_not_called()
 
 
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R006")
 def test_known_hosts_rejects_symlinks_and_writable_files(tmp_path, grant_broad_access):
     target = _known_hosts(tmp_path)
     link = tmp_path / "linked-known-hosts"

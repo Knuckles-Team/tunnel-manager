@@ -67,6 +67,7 @@ def test_tool_error_path_logs_cause(monkeypatch, caplog):
     assert "Cmd fail" in caplog.text
 
 
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R006")
 def test_run_command_returns_specific_policy_cause(
     monkeypatch, tmp_path, grant_broad_access
 ):
