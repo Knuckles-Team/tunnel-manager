@@ -1,0 +1,48 @@
+"""The connector serves the scion-sdk 0.17 line (CONN-TUNNEL-MANAGER-SDK-R008)."""
+
+from __future__ import annotations
+
+import tomllib
+from pathlib import Path
+
+import pytest
+from scion_sdk.exceptions import RefusalError
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def _scion_requirements(manifest: dict) -> list[str]:
+    """Every scion-sdk requirement the manifest declares, across all groups."""
+    project = manifest["project"]
+    deps = list(project.get("dependencies", []))
+    for group in project.get("optional-dependencies", {}).values():
+        deps.extend(group)
+    for group in manifest.get("dependency-groups", {}).values():
+        deps.extend(group)
+    return [dep for dep in deps if dep.startswith("scion-sdk")]
+
+
+def _release(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split(".")[:2])
+
+
+# spec: CONN-TUNNEL-MANAGER-SDK-R008
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R008")
+def test_the_scion_sdk_0_17_line_is_served() -> None:
+    manifest = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    requirements = _scion_requirements(manifest)
+    assert requirements, "the connector declares no scion-sdk requirement"
+    for requirement in requirements:
+        assert ">=0.17.0" in requirement
+
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    versions = [
+        package["version"]
+        for package in lock["package"]
+        if package["name"] == "scion-sdk"
+    ]
+    assert versions, "the lock resolves no scion-sdk"
+    assert all(_release(version) >= (0, 17) for version in versions)
+
+    # The typed-refusal exception the served refusals ride on ships with 0.17.
+    assert RefusalError("CHECK", "the check failed").reason == "CHECK"

@@ -14,3 +14,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. Tasks run p
 - [x] T008 [US8] CONN-TUNNEL-MANAGER-SDK-R005.3 Failures name their cause; no host binaries.
 - [x] T009 [US9] CONN-TUNNEL-MANAGER-SDK-R006 Windows portability.
 - [ ] T010 [US1] CONN-TUNNEL-MANAGER-SDK-R007 Adopt scion-sdk 0.10.0 import paths. Size: S, 1 PR, 30 minutes.
+- [ ] T011 [US1] CONN-TUNNEL-MANAGER-SDK-R008 Serve the scion-sdk 0.17 line: move the pin, relock, and bind the test.

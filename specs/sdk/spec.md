@@ -140,3 +140,28 @@ The fleet operator and the engine rely on this behaviour of `tunnel-manager`: Th
 | FR-007 | `CONN-TUNNEL-MANAGER-SDK-R005.2` | plan.md Production caller chain | T-007 | tests/test_transport_parity_integration.py::test_http_with_jwt_serves_every_tool_identically |
 | FR-008 | `CONN-TUNNEL-MANAGER-SDK-R005.3` | plan.md Production caller chain | T-008 | tests/test_transport_parity_integration.py::test_stdio_no_auth_destructive_call |
 | FR-009 | `CONN-TUNNEL-MANAGER-SDK-R006` | plan.md Production caller chain | T-009 | tests/test_windows_portability.py::test_package_imports_no_posix_only_modules |
+
+## Cross-connector use cases
+
+The tunnel-manager host classes join with the classes other fleet connectors serve through the machine key that the SSH inventory already emits. Each competency question joins them with the classes of at least two other fleet connectors.
+
+### CQ-1 Which SSH inventory hosts are the same machine that systems-manager reports hardware for and container-manager-mcp schedules containers on?
+
+- Join keys: machine key of kind host from the SSH alias and the configured host name; the host name that systems-manager and container-manager-mcp report
+- OWL: Host observes core:Machine; the machine key node is shared by every connector that names the same host
+- SHACL: every host carries one observes relationship per usable alias or host name
+- UQL: SELECT ?h ?m WHERE { ?h a :Host ; core:observes ?m }
+
+### CQ-2 Which hosts of an SSH host group run the services that ansible-tower-mcp targets in its inventory and systems-manager lists?
+
+- Join keys: machine key of kind host from the host name; the inventory host name of ansible-tower-mcp
+- OWL: HostGroup inGroup Host; Host observes core:Machine
+- SHACL: a host belongs to at most the groups its inventory declares
+- UQL: SELECT ?g ?h WHERE { ?h a :Host ; :inGroup ?g }
+
+### CQ-3 Which SSH keys authenticate the hosts that fan-manager controls and systems-manager inspects?
+
+- Join keys: machine key of kind host from the host name; the managed host name of fan-manager
+- OWL: Host usesKey SshKey; Host observes core:Machine
+- SHACL: every key path names one SshKey node
+- UQL: SELECT ?h ?k WHERE { ?h a :Host ; :usesKey ?k }
