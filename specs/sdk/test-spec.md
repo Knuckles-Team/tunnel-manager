@@ -30,7 +30,7 @@ Run `uv run pytest tests` and `pre-commit run --all-files` from the repository r
 
 ## Row test entries
 
-- `CONN-TUNNEL-MANAGER-SDK-R008`: `tests/test_scion_0_17.py::test_the_scion_sdk_0_17_line_is_served` — parses pyproject.toml, asserts every scion-sdk requirement holds >=0.17.0, reads uv.lock for a resolved scion-sdk of 0.17 or newer, and imports the SDK RefusalError the connector's refusals ride on.
+- `CONN-TUNNEL-MANAGER-SDK-R008`: `tests/test_scion_0_17.py::test_the_scion_sdk_0_17_line_is_served` — parses pyproject.toml, asserts every scion-sdk requirement holds >=0.17.1,<0.18, reads uv.lock for a resolved scion-sdk of 0.17 or newer, and imports the SDK RefusalError the connector's refusals ride on; `::test_the_served_declaration_reads_back_with_its_edge` reads the served `connector://resources` declaration end to end and asserts the edge survives the round trip.
 
 ## Failure modes
 
