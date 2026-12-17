@@ -379,9 +379,9 @@ def _arguments(paths: dict[str, str]) -> dict[str, dict[str, Any]]:
     system = {"remote_host": ALIAS}
     files = {"remote_host": ALIAS}
     return {
-        "tunnel_manager_list_hosts": {},
-        "tunnel_manager_get_host": {"alias": ALIAS},
-        "tunnel_manager_load_inventory": {},
+        "tm_hosts_list_hosts": {},
+        "tm_hosts_get_host": {"alias": ALIAS},
+        "tm_hosts_load_inventory": {},
         "tm_inventory_run_command": {**inventory, "host": ALIAS, "cmd": "echo ok"},
         "tm_remote_run_command": {**remote, "cmd": "echo ok"},
         "tm_remote_send_file": {
@@ -431,7 +431,7 @@ def _arguments(paths: dict[str, str]) -> dict[str, dict[str, Any]]:
         },
         "tm_system_network_topology": dict(system),
         "tm_system_get_hardware": {**system, "credential_ref": ""},
-        "tm_pin_host_key": {"alias": ALIAS},
+        "tm_hosts_pin_host_key": {"alias": ALIAS},
         "tm_file_recursive_ops": {
             **files,
             "operation": "list",
@@ -457,7 +457,7 @@ def _arguments(paths: dict[str, str]) -> dict[str, dict[str, Any]]:
         "tm_security_compliance_check": dict(system),
         "tm_security_vulnerability_scan": dict(system),
         "tm_security_access_control_audit": dict(system),
-        "tunnel_ingest_hosts": {},
+        "tm_hosts_ingest_hosts": {},
         "tm_remote_rotate_key": {**remote, "new_key": f"{work}/rotated_key"},
         "tm_inventory_rotate_key": {**inventory, "key_pfx": f"{work}/inv_rotated_"},
         "tm_inventory_configure_key_auth": {
@@ -469,14 +469,14 @@ def _arguments(paths: dict[str, str]) -> dict[str, dict[str, Any]]:
             "key": f"{work}/mesh_key",
         },
         "tm_remote_remove_host_key": {**remote, "confirm": True},
-        "tunnel_manager_save_inventory": {},
-        "tunnel_manager_add_host": {
+        "tm_hosts_save_inventory": {},
+        "tm_hosts_add_host": {
             "alias": "added",
             "hostname": "127.0.0.1",
             "user": "operator",
         },
-        "tunnel_manager_remove_host": {"alias": "added"},
-        "tunnel_manager_update_host_identity": {
+        "tm_hosts_remove_host": {"alias": "added"},
+        "tm_hosts_update_host_identity": {
             "alias": ALIAS,
             "identity_file": f"{work}/rotated_identity",
         },
@@ -538,7 +538,7 @@ def _host_list(data: dict[str, Any]) -> str:
 _EXPECT_STDOUT = {
     "tm_remote_run_command": _remote_stdout,
     "tm_inventory_run_command": _inventory_stdout,
-    "tunnel_manager_list_hosts": _host_list,
+    "tm_hosts_list_hosts": _host_list,
 }
 
 
@@ -576,9 +576,9 @@ def _assert_core_success(outcomes: dict[str, str]) -> None:
     assert outcomes["tm_inventory_run_command:stdout"] == "ok"
     assert outcomes["tm_remote_run_command"] == "200"
     assert outcomes["tm_remote_run_command:stdout"] == "ok"
-    assert outcomes["tunnel_manager_list_hosts"] == "ok"
-    assert outcomes["tunnel_manager_list_hosts:stdout"].startswith(f"{ALIAS}|port=")
-    assert outcomes["tunnel_manager_list_hosts:stdout"] != f"{ALIAS}|port=22"
+    assert outcomes["tm_hosts_list_hosts"] == "ok"
+    assert outcomes["tm_hosts_list_hosts:stdout"].startswith(f"{ALIAS}|port=")
+    assert outcomes["tm_hosts_list_hosts:stdout"] != f"{ALIAS}|port=22"
 
 
 _UNKNOWN = {
@@ -707,7 +707,7 @@ async def test_jwt_refusals_name_their_cause(world: _World) -> None:
             server.url, auth=world.token(principal="unentitled")
         )
         async with Client(other, timeout=CALL_TIMEOUT) as client:
-            listed = await client.call_tool("tunnel_manager_list_hosts", {})
+            listed = await client.call_tool("tm_hosts_list_hosts", {})
             assert listed.structured_content in ({}, {"result": {}})
             remote = await client.call_tool(
                 "tm_remote_run_command", {"host": ALIAS, "cmd": "echo ok"}
@@ -749,21 +749,21 @@ async def _destructive_flow(
     async with open_client(**kwargs) as client:
         await _pace()
         added = await client.call_tool(
-            "tunnel_manager_add_host",
+            "tm_hosts_add_host",
             {"alias": alias, "hostname": "127.0.0.1", "user": "operator"},
         )
         assert not added.is_error, f"{label}: {added.content}"
 
         async def present() -> bool:
             await _pace()
-            hosts = (await client.call_tool("tunnel_manager_list_hosts", {})).data
+            hosts = (await client.call_tool("tm_hosts_list_hosts", {})).data
             return alias in json.dumps(hosts)
 
         assert await present()
         await _pace()
         if elicits:
             removed = await client.call_tool(
-                "tunnel_manager_remove_host",
+                "tm_hosts_remove_host",
                 {"alias": alias},
                 raise_on_error=False,
                 meta=_APPROVED,
@@ -772,7 +772,7 @@ async def _destructive_flow(
             assert not await present()
             return
         refused = await client.call_tool(
-            "tunnel_manager_remove_host",
+            "tm_hosts_remove_host",
             {"alias": alias},
             raise_on_error=False,
             meta=_APPROVED,
@@ -783,7 +783,7 @@ async def _destructive_flow(
         assert await present(), "an unconfirmed destructive call must not remove"
         await _pace()
         confirmed_call = await client.call_tool(
-            "tunnel_manager_remove_host",
+            "tm_hosts_remove_host",
             {"alias": alias, "confirm": True},
             raise_on_error=False,
             meta=_APPROVED,

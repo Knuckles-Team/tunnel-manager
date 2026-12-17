@@ -17,15 +17,15 @@
     "kind": "business-role",
     "business_role": "host inventory administrator",
     "tools": [
-      "tm_pin_host_key",
-      "tunnel_ingest_hosts",
-      "tunnel_manager_add_host",
-      "tunnel_manager_get_host",
-      "tunnel_manager_list_hosts",
-      "tunnel_manager_load_inventory",
-      "tunnel_manager_remove_host",
-      "tunnel_manager_save_inventory",
-      "tunnel_manager_update_host_identity"
+      "tm_hosts_pin_host_key",
+      "tm_hosts_ingest_hosts",
+      "tm_hosts_add_host",
+      "tm_hosts_get_host",
+      "tm_hosts_list_hosts",
+      "tm_hosts_load_inventory",
+      "tm_hosts_remove_host",
+      "tm_hosts_save_inventory",
+      "tm_hosts_update_host_identity"
     ],
     "skills": [
       "tunnel-manager-host-inventory"
@@ -40,8 +40,8 @@
     },
     "guardrails": {
       "approval_required": [
-        "tm_pin_host_key",
-        "tunnel_manager_remove_host"
+        "tm_hosts_pin_host_key",
+        "tm_hosts_remove_host"
       ],
       "never": [
         "Print a password, private key or secret reference value."

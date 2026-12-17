@@ -11,3 +11,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. Tasks run p
 - [ ] T005 [US1] CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R005 Remote operator agent: run commands, move files and inspect hosts and groups on request.
 - [ ] T006 [US1] CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R006 SSH security administrator agent: keep SSH access key-based, rotated and audited across the fleet.
 - [ ] T007 [US1] CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R007 The connector declares what it provides to the core.
+- [ ] T008 [US1] CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R008 Every tool is served once, in the tm_<group>_<action> scheme.

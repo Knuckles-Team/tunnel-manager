@@ -22,7 +22,7 @@ class HostConfig(BaseModel):
     key_path: str | None = None
     known_hosts_file: str | None = None
     #: The operator-obtained SHA-256 fingerprint the first contact is pinned
-    #: against (CONN-TUNNEL-MANAGER-INVENTORY-R006); ``tm_pin_host_key``
+    #: against (CONN-TUNNEL-MANAGER-INVENTORY-R006); ``tm_hosts_pin_host_key``
     #: compares the presented key against it before any write.
     host_key_fingerprint: str | None = None
     #: The alias of another inventory entry the target is reached through

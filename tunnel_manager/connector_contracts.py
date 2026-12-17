@@ -15,7 +15,7 @@ CONTRACTS = (
         description="List the inventory aliases and read how one host is reached.",
         steps=(
             ToolStep(
-                tool="tunnel_manager_list_hosts",
+                tool="tm_hosts_list_hosts",
                 params=(),
                 result=("hosts",),
                 refusals=(
@@ -28,7 +28,7 @@ CONTRACTS = (
                 ),
             ),
             ToolStep(
-                tool="tunnel_manager_get_host",
+                tool="tm_hosts_get_host",
                 params=("alias",),
                 result=("alias", "hostname", "user", "port"),
                 refusals=(
@@ -48,7 +48,7 @@ CONTRACTS = (
         description="Add, remove, load and save host aliases in the inventory.",
         steps=(
             ToolStep(
-                tool="tunnel_manager_load_inventory",
+                tool="tm_hosts_load_inventory",
                 params=(),
                 result=("hosts",),
                 refusals=(
@@ -61,7 +61,7 @@ CONTRACTS = (
                 ),
             ),
             ToolStep(
-                tool="tunnel_manager_add_host",
+                tool="tm_hosts_add_host",
                 params=(
                     "alias",
                     "hostname",
@@ -88,7 +88,7 @@ CONTRACTS = (
                 ),
             ),
             ToolStep(
-                tool="tunnel_manager_remove_host",
+                tool="tm_hosts_remove_host",
                 params=("alias", "confirm"),
                 result=("alias",),
                 refusals=(
@@ -105,7 +105,7 @@ CONTRACTS = (
                 ),
             ),
             ToolStep(
-                tool="tunnel_manager_save_inventory",
+                tool="tm_hosts_save_inventory",
                 params=(),
                 result=("path",),
                 refusals=(
@@ -118,7 +118,7 @@ CONTRACTS = (
                 ),
             ),
             ToolStep(
-                tool="tm_pin_host_key",
+                tool="tm_hosts_pin_host_key",
                 params=("alias",),
                 result=("written",),
                 refusals=(
@@ -136,7 +136,7 @@ CONTRACTS = (
                 ),
             ),
             ToolStep(
-                tool="tunnel_manager_update_host_identity",
+                tool="tm_hosts_update_host_identity",
                 params=("alias", "identity_file"),
                 result=("alias",),
                 refusals=(
@@ -159,7 +159,7 @@ CONTRACTS = (
         description="Push the host inventory into the knowledge graph.",
         steps=(
             ToolStep(
-                tool="tunnel_manager_list_hosts",
+                tool="tm_hosts_list_hosts",
                 params=(),
                 result=("hosts",),
                 refusals=(
@@ -172,7 +172,7 @@ CONTRACTS = (
                 ),
             ),
             ToolStep(
-                tool="tunnel_ingest_hosts",
+                tool="tm_hosts_ingest_hosts",
                 params=("group",),
                 result=("hosts", "groups"),
                 refusals=(
@@ -1330,26 +1330,26 @@ CONTRACTS = (
 LINKS = (
     SurfaceLink(
         task="look-up-hosts",
-        tools=("tunnel_manager_list_hosts", "tunnel_manager_get_host"),
+        tools=("tm_hosts_list_hosts", "tm_hosts_get_host"),
         prompts=("tunnel-manager-operator", "tunnel-manager-inventory-administrator"),
         skills=("tunnel-manager-host-inventory",),
     ),
     SurfaceLink(
         task="maintain-host-inventory",
         tools=(
-            "tunnel_manager_load_inventory",
-            "tunnel_manager_add_host",
-            "tunnel_manager_remove_host",
-            "tunnel_manager_save_inventory",
-            "tunnel_manager_update_host_identity",
-            "tm_pin_host_key",
+            "tm_hosts_load_inventory",
+            "tm_hosts_add_host",
+            "tm_hosts_remove_host",
+            "tm_hosts_save_inventory",
+            "tm_hosts_update_host_identity",
+            "tm_hosts_pin_host_key",
         ),
         prompts=("tunnel-manager-operator", "tunnel-manager-inventory-administrator"),
         skills=("tunnel-manager-host-inventory",),
     ),
     SurfaceLink(
         task="sync-inventory-to-graph",
-        tools=("tunnel_manager_list_hosts", "tunnel_ingest_hosts"),
+        tools=("tm_hosts_list_hosts", "tm_hosts_ingest_hosts"),
         prompts=("tunnel-manager-operator", "tunnel-manager-inventory-administrator"),
         skills=("tunnel-manager-host-inventory",),
     ),
@@ -1486,7 +1486,7 @@ LOCATIONS = (
         name="ssh-inventory",
         holds=("Host", "HostGroup"),
         instance="TUNNEL_INVENTORY",
-        read_tool="tunnel_manager_list_hosts",
+        read_tool="tm_hosts_list_hosts",
         federation_key="alias",
     ),
     DataLocation(
@@ -1551,3 +1551,10 @@ ROLES = (
         ),
     ),
 )
+
+
+# Effects of the hand-written tools the SDK cannot classify.
+EFFECTS = {
+    "tm_hosts_pin_host_key": "destructive",
+    "tm_hosts_ingest_hosts": "write",
+}

@@ -11,16 +11,16 @@ Hosts are addressed by alias. The inventory file is declared by `TUNNEL_INVENTOR
 
 ## Read
 
-- `tunnel_manager_list_hosts` lists every alias.
-- `tunnel_manager_get_host` (`alias`) returns hostname, user, port and identity reference.
+- `tm_hosts_list_hosts` lists every alias.
+- `tm_hosts_get_host` (`alias`) returns hostname, user, port and identity reference.
 
 ## Change
 
-1. `tunnel_manager_load_inventory` reloads the file from disk.
-2. `tunnel_manager_add_host` (`alias`, `hostname`, `user`, optional `port`, `identity_file`, `password_ref`, `known_hosts_file`, `proxy_command`, `jump_host`). Use `password_ref`, a secret reference; never a literal password.
-3. `tunnel_manager_remove_host` (`alias`) needs `confirm=true`.
-4. `tunnel_manager_save_inventory` writes the file. If the inventory is read-only the add, remove and save refuse; report the refusal, do not retry.
-5. `tunnel_manager_list_hosts` again to prove the change.
+1. `tm_hosts_load_inventory` reloads the file from disk.
+2. `tm_hosts_add_host` (`alias`, `hostname`, `user`, optional `port`, `identity_file`, `password_ref`, `known_hosts_file`, `proxy_command`, `jump_host`). Use `password_ref`, a secret reference; never a literal password.
+3. `tm_hosts_remove_host` (`alias`) needs `confirm=true`.
+4. `tm_hosts_save_inventory` writes the file. If the inventory is read-only the add, remove and save refuse; report the refusal, do not retry.
+5. `tm_hosts_list_hosts` again to prove the change.
 
 ## Jump routing
 
@@ -28,12 +28,12 @@ An entry may name `jump_host`, the alias of another inventory entry. The connect
 
 ## First contact
 
-`tm_pin_host_key` (`alias`) pins the host's SSH key at first contact. The entry must carry `host_key_fingerprint`, the SHA-256 fingerprint the operator obtained out of band (for example from `ssh-keygen -lf`). The tool reads the key the host presents and appends it to the entry's known-hosts file only when the fingerprint matches exactly. A mismatch, a missing fingerprint or a different key already on file refuses without writing; an already-pinned key reports success without a write. The tool never logs a key.
+`tm_hosts_pin_host_key` (`alias`) pins the host's SSH key at first contact. The entry must carry `host_key_fingerprint`, the SHA-256 fingerprint the operator obtained out of band (for example from `ssh-keygen -lf`). The tool reads the key the host presents and appends it to the entry's known-hosts file only when the fingerprint matches exactly. A mismatch, a missing fingerprint or a different key already on file refuses without writing; an already-pinned key reports success without a write. The tool never logs a key.
 
 ## Rotate
 
-`tunnel_manager_update_host_identity` (`alias`, `identity_file`) points an alias at its rotated identity key. It writes through the same atomic rules as add and remove: a read-only inventory refuses and the alias keeps its old identity, so no manual client update is needed after a verified rotation.
+`tm_hosts_update_host_identity` (`alias`, `identity_file`) points an alias at its rotated identity key. It writes through the same atomic rules as add and remove: a read-only inventory refuses and the alias keeps its old identity, so no manual client update is needed after a verified rotation.
 
 ## Graph
 
-`tunnel_ingest_hosts` (`group`) writes `Host`, `HostGroup` and `SshKey` nodes to the knowledge graph.
+`tm_hosts_ingest_hosts` (`group`) writes `Host`, `HostGroup` and `SshKey` nodes to the knowledge graph.

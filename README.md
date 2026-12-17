@@ -70,7 +70,7 @@ _Auto-generated from the live MCP server — do not edit by hand._
 | `tm_remote` | `REMOTETOOL` | Single-host SSH operations with shared connection params. |
 | `tm_security` | `SECURITYTOOL` | Security scanning and compliance. |
 | `tm_system` | `SYSTEMTOOL` | Remote system intelligence via SSH. |
-| `tunnel_ingest_hosts` | `INGESTTOOL` | List the managed SSH inventory and push it into the medulla KG. |
+| `tm_hosts_ingest_hosts` | `INGESTTOOL` | List the managed SSH inventory and push it into the medulla KG. |
 
 #### Verbose 1:1 API-mapped tools (`MCP_TOOL_MODE=verbose` or `both`)
 
@@ -79,12 +79,12 @@ _Auto-generated from the live MCP server — do not edit by hand._
 
 | MCP Tool | Toggle Env Var | Description |
 |----------|----------------|-------------|
-| `tunnel_manager_add_host` | `HOST_MANAGERTOOL` | Invoke the add_host operation. |
-| `tunnel_manager_get_host` | `HOST_MANAGERTOOL` | Get a host config by alias, denying an alias the caller isn't entitled to. |
-| `tunnel_manager_list_hosts` | `HOST_MANAGERTOOL` | List the host aliases the CALLER is entitled to, secrets redacted. |
-| `tunnel_manager_load_inventory` | `HOST_MANAGERTOOL` | Invoke the load_inventory operation. |
-| `tunnel_manager_remove_host` | `HOST_MANAGERTOOL` | Invoke the remove_host operation. |
-| `tunnel_manager_save_inventory` | `HOST_MANAGERTOOL` | Invoke the save_inventory operation. |
+| `tm_hosts_add_host` | `HOST_MANAGERTOOL` | Invoke the add_host operation. |
+| `tm_hosts_get_host` | `HOST_MANAGERTOOL` | Get a host config by alias, denying an alias the caller isn't entitled to. |
+| `tm_hosts_list_hosts` | `HOST_MANAGERTOOL` | List the host aliases the CALLER is entitled to, secrets redacted. |
+| `tm_hosts_load_inventory` | `HOST_MANAGERTOOL` | Invoke the load_inventory operation. |
+| `tm_hosts_remove_host` | `HOST_MANAGERTOOL` | Invoke the remove_host operation. |
+| `tm_hosts_save_inventory` | `HOST_MANAGERTOOL` | Invoke the save_inventory operation. |
 
 </details>
 

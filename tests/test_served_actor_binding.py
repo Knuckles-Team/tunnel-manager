@@ -75,9 +75,9 @@ def _serving(mcp: Any) -> Iterator[str]:
 @pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R005")
 async def test_local_transport_lists_every_alias() -> None:
     async with Client(_server("--transport", "stdio")) as client:
-        listed = await client.call_tool("tunnel_manager_list_hosts", {})
+        listed = await client.call_tool("tm_hosts_list_hosts", {})
         assert set(listed.data) == set(ALIASES)
-        host = await client.call_tool("tunnel_manager_get_host", {"alias": "lab"})
+        host = await client.call_tool("tm_hosts_get_host", {"alias": "lab"})
         assert host.data["hostname"] == "lab.example.com"
 
 
@@ -91,7 +91,7 @@ async def test_no_auth_http_lists_every_alias_and_runs_on_one() -> None:
         patch("tunnel_manager.mcp_server.Tunnel", return_value=tunnel),
     ):
         async with Client(endpoint) as client:
-            listed = await client.call_tool("tunnel_manager_list_hosts", {})
+            listed = await client.call_tool("tm_hosts_list_hosts", {})
             assert set(listed.data) == set(ALIASES)
             ran = await client.call_tool(
                 "tm_remote_run_command", {"host": "lab", "cmd": "uptime"}
@@ -163,12 +163,10 @@ async def test_authenticated_http_lists_the_entitled_aliases() -> None:
     )
     with _serving(mcp) as endpoint:
         async with Client(endpoint, auth=token) as client:
-            listed = await client.call_tool("tunnel_manager_list_hosts", {})
+            listed = await client.call_tool("tm_hosts_list_hosts", {})
             assert set(listed.data) == {"prod-a", "lab", "edge"}
-            allowed = await client.call_tool(
-                "tunnel_manager_get_host", {"alias": "edge"}
-            )
+            allowed = await client.call_tool("tm_hosts_get_host", {"alias": "edge"})
             assert allowed.data["hostname"] == "edge.example.com"
             with pytest.raises(ToolError) as denied:
-                await client.call_tool("tunnel_manager_get_host", {"alias": "prod-b"})
+                await client.call_tool("tm_hosts_get_host", {"alias": "prod-b"})
     assert "not entitled to ssh:prod-b" in str(denied.value)

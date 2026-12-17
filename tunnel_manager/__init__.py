@@ -129,6 +129,7 @@ from tunnel_manager.tunnel_manager import HostManager
 connector = Connector(
     api=HostManager,
     get_client=get_client,
+    tool_prefix="tm_hosts",
     instructions="Tunnel Manager MCP Utility — Manage SSH tunnels, managed hosts, and remote execution.",
     action_tools=(
         ("remote", "REMOTETOOL", register_remote_tools),

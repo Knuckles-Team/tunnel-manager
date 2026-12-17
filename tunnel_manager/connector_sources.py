@@ -12,7 +12,7 @@ from scion_sdk.machine import OBSERVES_RELATION
 
 SOURCES: tuple[Any, ...] = (
     source_meta(
-        tool="tunnel_manager_list_hosts",
+        tool="tm_hosts_list_hosts",
         source_id="tunnel-hosts",
         record_type="Host",
         id_field="source_key",

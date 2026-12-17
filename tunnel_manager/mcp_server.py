@@ -568,7 +568,7 @@ def resolve_single_host(
 
 
 def _pin_host_key(alias: str) -> dict:
-    """The ``tm_pin_host_key`` body: capture, compare, append-on-match only.
+    """The ``tm_hosts_pin_host_key`` body: capture, compare, append-on-match only.
 
     First contact pins the host key against the operator fingerprint (R006):
     the presented key is read through a transport-level key exchange, and
@@ -4337,7 +4337,7 @@ def register_inventory_tools(mcp: FastMCP):
         )
 
     @mcp.tool(
-        name="tm_pin_host_key",
+        name="tm_hosts_pin_host_key",
         description=(
             "Pin an inventory host's SSH key at first contact: read the key "
             "the host presents and append it to the entry's known-hosts file "
@@ -4355,7 +4355,7 @@ def register_inventory_tools(mcp: FastMCP):
             "openWorldHint": True,
         },
     )
-    async def tm_pin_host_key(
+    async def tm_hosts_pin_host_key(
         alias: str = Field(description="Inventory host alias to pin."),
         ctx: Context = Field(description="MCP context.", default=None),
     ) -> dict:
@@ -6482,7 +6482,7 @@ def register_ingest_tools(mcp: FastMCP):
         },
         tags={"kg_ingest"},
     )
-    async def tunnel_ingest_hosts(
+    async def tm_hosts_ingest_hosts(
         group: str = Field(
             default="all",
             description="HostGroup name to attach the ingested hosts to.",

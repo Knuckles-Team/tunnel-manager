@@ -1,6 +1,6 @@
 """First-contact host-key pinning proofs (row R006).
 
-``tm_pin_host_key`` connects, reads the presented key, and appends it to the
+``tm_hosts_pin_host_key`` connects, reads the presented key, and appends it to the
 entry's known-hosts file only when its SHA-256 fingerprint matches the
 operator-supplied one exactly. Every refusal must leave the file's bytes
 unchanged; ``RejectPolicy`` stays the rule for real connections (proven in
@@ -195,7 +195,7 @@ def test_the_served_tool_is_marked_destructive():
 
     mcp = build_server("tunnel_manager", command_args=[])[1]
     tools = {tool.name: tool for tool in asyncio.run(mcp.list_tools())}
-    tool = tools["tm_pin_host_key"]
+    tool = tools["tm_hosts_pin_host_key"]
     annotations = tool.annotations
     assert annotations.destructive_hint is True
     assert annotations.read_only_hint is False
