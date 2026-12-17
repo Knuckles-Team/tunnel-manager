@@ -44,7 +44,10 @@
 ## Review
 
 - Author: the verified-networks specification agent
-- Reviewer: spec-red-team reviewer (run before landing)
+- Reviewer: an independent adversarial reviewer, a fresh agent that saw only the specs (run 2026-12-17)
 - R-1: A default could pass for a read fact. Closed by: CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R001
 - R-2: A deploy could run without a person. Closed by: CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R002
 - R-3: A power value could be invented. Closed by: CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R003
+- R-4: A repeated deploy can destroy the rollback target. Closed by: CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R002
+- R-5: A receipt can be replayed against another host. Closed by: CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R002
+- R-6: A rollback can run without a person. Closed by: CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R004

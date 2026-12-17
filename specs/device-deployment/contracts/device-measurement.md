@@ -5,7 +5,7 @@ Consumer: medulla MEDULLA-NETWORK-DESIGN-R002.3
 
 ## Wire shape
 
-One `DeviceMeasurement` object per metric: `metric` (`latency_ms_p50`, `latency_ms_p99`, `peak_memory_bytes`, `energy_mj_per_inference`), `value`, `unit`, `sample_count`, `method` (harness name and version), `artifact_digest`, `device_profile_digest` and `taken_at`. A metric the device cannot measure is absent and listed under `not_measurable`.
+One `DeviceMeasurement` object per metric: `metric` (`latency_ms_p50`, `latency_ms_p99`, `peak_memory_bytes`, `energy_mj_per_inference`), `value`, `unit`, `sample_count`, `method` (harness name and version), `artifact_digest` (computed on the device), `device_profile_digest` and `taken_at`. A metric the device cannot measure is absent and listed under `not_measurable`. The harness comes from an allow-list.
 
 ## Refusal codes
 
