@@ -1555,6 +1555,26 @@ ROLES = (
 
 # Effects of the hand-written tools the SDK cannot classify.
 EFFECTS = {
-    "tm_hosts_pin_host_key": "destructive",
+    "tm_file_backup": "destructive",
+    "tm_file_recursive_ops": "destructive",
+    "tm_file_watch": "read",
+    "tm_hosts_add_host": "write",
     "tm_hosts_ingest_hosts": "write",
+    "tm_hosts_load_inventory": "read",
+    "tm_hosts_pin_host_key": "destructive",
+    "tm_hosts_save_inventory": "write",
+    "tm_hosts_update_host_identity": "destructive",
+    "tm_inventory_configure_key_auth": "destructive",
+    "tm_inventory_copy_ssh_config": "destructive",
+    "tm_inventory_mesh_bootstrap": "destructive",
+    "tm_inventory_receive_file": "destructive",
+    "tm_inventory_run_command": "destructive",
+    "tm_inventory_send_file": "destructive",
+    "tm_operation_start": "destructive",
+    "tm_remote_copy_ssh_config": "destructive",
+    "tm_remote_receive_file": "destructive",
+    "tm_remote_run_command": "destructive",
+    "tm_remote_send_file": "destructive",
+    "tm_remote_setup_passwordless": "destructive",
+    "tm_system_network_topology": "read",
 }

@@ -97,7 +97,13 @@
         "tm_remote_send_file",
         "tm_remote_setup_passwordless",
         "tm_remote_test_key_auth",
-        "tm_hosts_remove_host"
+        "tm_hosts_remove_host",
+        "tm_file_backup",
+        "tm_file_recursive_ops",
+        "tm_inventory_configure_key_auth",
+        "tm_inventory_copy_ssh_config",
+        "tm_inventory_mesh_bootstrap",
+        "tm_inventory_receive_file"
       ],
       "never": [
         "Run a command on a host that is not in the inventory or that the requester did not name.",

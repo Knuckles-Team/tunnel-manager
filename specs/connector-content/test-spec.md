@@ -12,6 +12,7 @@ Governing spec: [spec.md](spec.md).
 | T-006 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R006` | `tests/test_agent_rows.py` | The prompt `tunnel-manager-ssh-security-administrator` has exactly one row and the row names only tools the prompt holds. |
 | T-007 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R007` | `tests/test_connector_declaration.py::test_the_declaration_names_only_what_the_connector_serves` | Test: every named tool and parameter is served. |
 | T-008 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R008` | `tests/test_tool_naming_scheme.py` | Every served tool starts with `tm_`, the first-generation names are not served, and no prompt or contract names one. |
+| T-009 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R009` | `tests/test_tool_effects.py::test_every_served_tool_states_read_only_destructive_or_an_effect` | Builds the real server and asserts every tool states its effect. |
 
 ## Negative and boundary cases
 

@@ -41,7 +41,8 @@
     "guardrails": {
       "approval_required": [
         "tm_hosts_pin_host_key",
-        "tm_hosts_remove_host"
+        "tm_hosts_remove_host",
+        "tm_hosts_update_host_identity"
       ],
       "never": [
         "Print a password, private key or secret reference value."

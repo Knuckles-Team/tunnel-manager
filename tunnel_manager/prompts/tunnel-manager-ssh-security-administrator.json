@@ -56,7 +56,10 @@
         "tm_remote_remove_host_key",
         "tm_remote_rotate_key",
         "tm_remote_setup_passwordless",
-        "tm_remote_test_key_auth"
+        "tm_remote_test_key_auth",
+        "tm_inventory_configure_key_auth",
+        "tm_inventory_copy_ssh_config",
+        "tm_inventory_mesh_bootstrap"
       ],
       "never": [
         "Rotate or remove a key without testing key login first.",

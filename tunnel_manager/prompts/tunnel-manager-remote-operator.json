@@ -66,7 +66,12 @@
         "tm_remote_check_ssh",
         "tm_remote_receive_file",
         "tm_remote_run_command",
-        "tm_remote_send_file"
+        "tm_remote_send_file",
+        "tm_file_backup",
+        "tm_file_recursive_ops",
+        "tm_inventory_receive_file",
+        "tm_inventory_run_command",
+        "tm_inventory_send_file"
       ],
       "never": [
         "Run a command on a host that is not in the inventory or that the requester did not name.",
