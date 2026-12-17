@@ -5,6 +5,16 @@ All notable changes to `tunnel-manager` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.6.0] - 2026-12-17
+
+### Added
+- A structured `jump_host` chain per inventory entry, a pooled SSH connection per host, first-contact host-key pinning, a verified key rotation, and a hardware probe tool.
+
+### Changed
+- Move to scion-sdk 0.17.1; the wheel serves `connector://release`.
+- The proxy allowlist refuses `-J` and `-o ProxyJump` spellings; jump routing has one structured path.
+- The host mapping rolls up to the machine class, and the pack ontology roots in the engine catalog.
+
 ## [3.5.3] - 2026-12-03
 
 ### Changed
