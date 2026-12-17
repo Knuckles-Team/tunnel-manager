@@ -1,6 +1,6 @@
 # CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT — Device profile, deploy and on-device measurement
 
-Owner: tunnel-manager. Cross-repo IDs: MEDULLA-MACHINE-R011.2, MEDULLA-NETWORK-DESIGN-R002.3, ARBORA-OPS-R071.
+Owner: tunnel-manager. Cross-repo IDs: MEDULLA-MACHINE-R011.2, MEDULLA-NETWORK-DESIGN-R002.3, ARBORA-OPS-R995.
 
 ## Delivery mapping
 
