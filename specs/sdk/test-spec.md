@@ -30,10 +30,10 @@ Run `uv run pytest tests` and `pre-commit run --all-files` from the repository r
 
 ## Row test entries
 
-- `CONN-TUNNEL-MANAGER-SDK-R008`: `tests/test_scion_0_17.py::test_the_scion_sdk_0_17_line_is_served` — parses pyproject.toml, asserts every scion-sdk requirement holds >=0.17.1,<0.18, reads uv.lock for a resolved scion-sdk of 0.17 or newer, and imports the SDK RefusalError the connector's refusals ride on; `::test_the_served_declaration_reads_back_with_its_edge` reads the served `connector://resources` declaration end to end and asserts the edge survives the round trip.
+- `CONN-TUNNEL-MANAGER-SDK-R008`: `tests/test_scion_sdk_served.py::test_the_installed_scion_sdk_satisfies_every_declared_requirement` — reads every scion-sdk requirement from pyproject.toml, asserts the installed scion-sdk satisfies each, and drives the SDK RefusalError the served refusals ride on.
 
 ## Failure modes
 
 | Row | Invalid input | Missing dependency | Concurrency or race | Partial failure | Retry and idempotency | Timeout or limit | Authz boundary | Upgrade, migration, rollback |
 |---|---|---|---|---|---|---|---|---|
-| `CONN-TUNNEL-MANAGER-SDK-R008` | n/a: the row reads a manifest and a lock, it takes no input | n/a: the row reads only the record the source tool already returned | n/a: the key is a pure function of one record and holds no shared state | n/a: the row reads a manifest and a lock, it takes no input | n/a: the row reads a manifest and a lock, it takes no input | n/a: the sync budget of the SDK bounds the run and the row adds one key per record | n/a: the edge reads fields of records the read-only source tool already returned | CONN-TUNNEL-MANAGER-SDK-R008 (the bound test fails when a pin drops below the 0.17 floor or the lock resolves an older release) |
+| `CONN-TUNNEL-MANAGER-SDK-R008` | n/a: the row reads a manifest and the installed distribution, it takes no input | n/a: the dependency set is fixed by pyproject.toml | n/a: resolution is single-threaded at build time | n/a: an unsatisfied requirement fails the bound test whole | n/a: reading them is a pure read | n/a: no I/O beyond the local files | n/a: the row holds no credential | `CONN-TUNNEL-MANAGER-SDK-R008` (the bound test fails when the installed scion-sdk leaves a declared range) |
