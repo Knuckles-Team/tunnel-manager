@@ -10,6 +10,7 @@ Governing spec: [spec.md](spec.md).
 | T-004 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R004` | `tests/test_agent_rows.py` | The prompt `tunnel-manager-operator` has exactly one row and the row names only tools the prompt holds. |
 | T-005 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R005` | `tests/test_agent_rows.py` | The prompt `tunnel-manager-remote-operator` has exactly one row and the row names only tools the prompt holds. |
 | T-006 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R006` | `tests/test_agent_rows.py` | The prompt `tunnel-manager-ssh-security-administrator` has exactly one row and the row names only tools the prompt holds. |
+| T-007 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R007` | `tests/test_connector_declaration.py::test_the_declaration_names_only_what_the_connector_serves` | Test: every named tool and parameter is served. |
 
 ## Negative and boundary cases
 
