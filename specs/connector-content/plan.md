@@ -221,6 +221,10 @@ None. The constitution check passed.
 ## Production caller chain
 
 - `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R001`: `tunnel-manager` in `pyproject.toml` runs `tunnel_manager.tunnel_manager:main`, which builds the server from the `scion_sdk.connector` entry point `tunnel_manager:connector` (`tunnel_manager/__init__.py:129`); the SDK `Connector` then lists the packaged skills, ontology and prompts.
+- `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R003`: MCP `prompts/list` -> `tunnel_manager/prompts/tunnel-manager-inventory-administrator.json` served by the SDK from the package.
+- `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R004`: MCP `prompts/list` -> `tunnel_manager/prompts/tunnel-manager-operator.json` served by the SDK from the package.
+- `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R005`: MCP `prompts/list` -> `tunnel_manager/prompts/tunnel-manager-remote-operator.json` served by the SDK from the package.
+- `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R006`: MCP `prompts/list` -> `tunnel_manager/prompts/tunnel-manager-ssh-security-administrator.json` served by the SDK from the package.
 
 ## Cross-repo seams
 
