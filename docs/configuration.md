@@ -42,6 +42,29 @@ The checked-in examples use `localhost` for loopback-only development and
 `example.invalid` for replaceable network endpoints. Neither value is a
 production default.
 
+## Connection settings
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `TUNNEL_IDENTITY_FILE` | `~/.ssh/id_ed25519` | Path to the SSH private key. |
+| `TUNNEL_USERNAME` | none | SSH username. |
+| `TUNNEL_PASSWORD_REF` | none | `env://`, `vault://`, `secret://` or `sqlite://` reference to an SSH password. |
+| `TUNNEL_KNOWN_HOSTS` | `~/.ssh/known_hosts` | Independently checked SSH server-key trust store. |
+| `TUNNEL_CERTIFICATE` | none | Path to an SSH certificate. |
+| `TUNNEL_REMOTE_HOST` | none | Default remote host. |
+| `TUNNEL_REMOTE_PORT` | `22` | Default remote SSH port. |
+| `TUNNEL_PROXY_COMMAND` | none | SSH `ProxyCommand` for jump hosts. |
+| `TUNNEL_INVENTORY` | `~/.config/scion-sdk/inventory.yml` | Path to the shared host inventory. |
+| `TUNNEL_INVENTORY_GROUP` | none | Default inventory host group. |
+| `TUNNEL_PARALLEL` | off | Run bulk operations in parallel. |
+| `TUNNEL_MAX_THREADS` | `6` | Maximum concurrent SSH worker threads. |
+
+Each action-routed tool group can be switched off with its toggle set to `false`: `HOSTTOOL`, `REMOTETOOL`, `INVENTORYTOOL`, `OPERATIONSTOOL`, `SYSTEMTOOL`, `FILETOOL`, `SECURITYTOOL` and `INGESTTOOL`.
+
+## Identity and host entitlements
+
+Over stdio, and over HTTP started with `--auth-type none` (for example behind Arbora), every caller is the trusted local actor and reaches every inventory alias. With authentication configured, a caller reaches only the aliases its roles or groups grant (`ssh:<alias>`, `ssh:*` or `admin`). A refusal names its cause: anonymous caller, unauthenticated, no tenant, or `not entitled to ssh:<alias>`.
+
 ## SSH server identity and execution limits
 
 Every synchronous connection uses Paramiko `RejectPolicy`; every asynchronous
