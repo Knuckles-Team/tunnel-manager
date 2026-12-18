@@ -22,6 +22,7 @@ import uvicorn
 from fastmcp import Client
 from fastmcp.exceptions import ToolError
 from fastmcp.server.auth.providers.jwt import RSAKeyPair
+from mcp.shared.exceptions import MCPError
 from scion_sdk.connector import build_server
 from scion_sdk.identity import ANONYMOUS_ACTOR, ActorContext, ActorType, use_actor
 
@@ -93,8 +94,15 @@ async def test_no_auth_http_lists_every_alias_and_runs_on_one() -> None:
         async with Client(endpoint) as client:
             listed = await client.call_tool("tm_hosts_list_hosts", {})
             assert set(listed.data) == set(ALIASES)
+            with pytest.raises(MCPError, match="approval_required"):
+                await client.call_tool(
+                    "tm_remote_run_command", {"host": "lab", "cmd": "uptime"}
+                )
+            tunnel.run_command.assert_not_called()
             ran = await client.call_tool(
-                "tm_remote_run_command", {"host": "lab", "cmd": "uptime"}
+                "tm_remote_run_command",
+                {"host": "lab", "cmd": "uptime"},
+                meta={"arbora/approval_ref": "approval-test"},
             )
     assert ran.structured_content["status_code"] == 200
     assert ran.structured_content["stdout"] == "up 3 days"

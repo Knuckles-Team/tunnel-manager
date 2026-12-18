@@ -103,7 +103,8 @@
         "tm_inventory_configure_key_auth",
         "tm_inventory_copy_ssh_config",
         "tm_inventory_mesh_bootstrap",
-        "tm_inventory_receive_file"
+        "tm_inventory_receive_file",
+        "tm_inventory_rotate_key"
       ],
       "never": [
         "Run a command on a host that is not in the inventory or that the requester did not name.",

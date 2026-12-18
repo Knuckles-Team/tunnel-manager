@@ -59,7 +59,8 @@
         "tm_remote_test_key_auth",
         "tm_inventory_configure_key_auth",
         "tm_inventory_copy_ssh_config",
-        "tm_inventory_mesh_bootstrap"
+        "tm_inventory_mesh_bootstrap",
+        "tm_inventory_rotate_key"
       ],
       "never": [
         "Rotate or remove a key without testing key login first.",
