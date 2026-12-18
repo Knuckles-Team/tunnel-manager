@@ -24,7 +24,13 @@ from fastmcp.exceptions import ToolError
 from fastmcp.server.auth.providers.jwt import RSAKeyPair
 from mcp.shared.exceptions import MCPError
 from scion_sdk.connector import build_server
-from scion_sdk.identity import ANONYMOUS_ACTOR, ActorContext, ActorType, use_actor
+from scion_sdk.identity import (
+    ANONYMOUS_ACTOR,
+    SYSTEM_ACTOR,
+    ActorContext,
+    ActorType,
+    use_actor,
+)
 
 from tunnel_manager.mcp_server import _tm_remote_run_command, host_manager
 from tunnel_manager.remote_execution import HostInventory, RemoteTargetError
@@ -83,7 +89,10 @@ async def test_local_transport_lists_every_alias() -> None:
 
 
 @pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R005")
-async def test_no_auth_http_lists_every_alias_and_runs_on_one() -> None:
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R010")
+async def test_no_auth_http_lists_every_alias_and_runs_on_one(
+    approval_verifier,
+) -> None:
     mcp = _server("--transport", "streamable-http", "--auth-type", "none")
     tunnel = MagicMock()
     tunnel.run_command.return_value = ("up 3 days", "")
@@ -99,10 +108,15 @@ async def test_no_auth_http_lists_every_alias_and_runs_on_one() -> None:
                     "tm_remote_run_command", {"host": "lab", "cmd": "uptime"}
                 )
             tunnel.run_command.assert_not_called()
+            reference = approval_verifier.issue(
+                "tm_remote_run_command",
+                {"host": "lab", "cmd": "uptime"},
+                caller=SYSTEM_ACTOR.actor_id,
+            )
             ran = await client.call_tool(
                 "tm_remote_run_command",
                 {"host": "lab", "cmd": "uptime"},
-                meta={"arbora/approval_ref": "approval-test"},
+                meta={"arbora/approval_ref": reference},
             )
     assert ran.structured_content["status_code"] == 200
     assert ran.structured_content["stdout"] == "up 3 days"

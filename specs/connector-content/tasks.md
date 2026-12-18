@@ -13,3 +13,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. Tasks run p
 - [ ] T007 [US1] CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R007 The connector declares what it provides to the core.
 - [ ] T008 [US1] CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R008 Every tool is served once, in the tm_<group>_<action> scheme.
 - [ ] T009 [US1] CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R009 Every hand-written tool states its effect: read, write or destructive.
+- [ ] T010 [US1] CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R010 A destructive tool runs only on the owner's approval, bound to its call.

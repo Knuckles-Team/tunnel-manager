@@ -13,6 +13,7 @@ Governing spec: [spec.md](spec.md).
 | T-007 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R007` | `tests/test_connector_declaration.py::test_the_declaration_names_only_what_the_connector_serves` | Test: every named tool and parameter is served. |
 | T-008 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R008` | `tests/test_tool_naming_scheme.py` | Every served tool starts with `tm_`, the first-generation names are not served, and no prompt or contract names one. |
 | T-009 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R009` | `tests/test_tool_effects.py::test_every_served_tool_states_read_only_destructive_or_an_effect` | Builds the real server and asserts every tool states its effect. |
+| T-010 | `CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R010` | `tests/test_served_actor_binding.py::test_no_auth_http_lists_every_alias_and_runs_on_one` | A destructive call is refused `approval_required` without an approval and runs on one issued by the SDK test verifier for that call; the live transports prove the same over stdio, HTTP and JWT. |
 
 ## Negative and boundary cases
 

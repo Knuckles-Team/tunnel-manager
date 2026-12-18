@@ -43,6 +43,7 @@ import yaml
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport, StreamableHttpTransport
 from fastmcp.server.auth.providers.jwt import RSAKeyPair
+from scion_sdk.testing.approval import installed_approval_verifier
 
 ISSUER = "https://idp.example.invalid/realms/homelab"
 AUDIENCE = "agent-services"
@@ -316,13 +317,32 @@ def _server_env(paths: dict[str, str]) -> dict[str, str]:
         MCP_FLEET_REGISTRATION="false",
         CONNECTOR_PRINCIPAL_GRANTS="arbora=ssh:*",
         PYTHONUNBUFFERED="1",
+        PYTHONPATH=str(Path(__file__).parent),
     )
     return env
 
 
+#: The key the child server's approval test verifier shares with the tests that issue proofs.
+_KEY = bytes.fromhex("22" * 32)
+ACTOR = "system"
+JWT_ACTOR = "arbora-service-account-id"
+UNENTITLED_ACTOR = "unentitled-service-account-id"
+
+
 def _executable() -> str:
-    found = Path(sys.executable).parent / "tunnel-manager-mcp"
-    return str(found) if found.exists() else shutil.which("tunnel-manager-mcp") or ""
+    """The interpreter that runs the real server entry point under the SDK's approval launcher."""
+    return sys.executable
+
+
+def _launch(*argv: str) -> list[str]:
+    """The real server entry (``tests/serve_entry.py``) run under the approval test launcher."""
+    return [
+        "-m",
+        "scion_sdk.testing.approval_launch",
+        _KEY.hex(),
+        "serve_entry:serve",
+        *argv,
+    ]
 
 
 class _HttpServer:
@@ -334,7 +354,7 @@ class _HttpServer:
         self.log_path = Path(env["HOME"]).parent / f"server-{port}.log"
         self.log = self.log_path.open("w+", encoding="utf-8", errors="replace")
         self.proc = subprocess.Popen(
-            [_executable(), *argv, "--port", str(port)],
+            [_executable(), *_launch(*argv, "--port", str(port))],
             env=env,
             stdout=subprocess.DEVNULL,
             stderr=self.log,
@@ -501,7 +521,32 @@ def _outcome(result: Any) -> str:
     return "ok"
 
 
-async def _sweep(client: Client[Any], paths: dict[str, str]) -> dict[str, str]:
+async def _gated(client: Client[Any]) -> set[str]:
+    """The served tools that run only on an owner approval (declared destructive)."""
+    return {
+        tool.name
+        for tool in await client.list_tools()
+        if tool.annotations and tool.annotations.destructiveHint
+    }
+
+
+async def _call(
+    client: Client[Any],
+    gated: set[str],
+    name: str,
+    args: dict[str, Any],
+    actor: str,
+    **options: Any,
+) -> Any:
+    """Call a tool; a gated one carries the approval issued for exactly this call."""
+    meta = _approved(name, args, actor) if name in gated else None
+    return await client.call_tool(name, args, meta=meta, **options)
+
+
+async def _sweep(
+    client: Client[Any], paths: dict[str, str], actor: str = ACTOR
+) -> dict[str, str]:
+    gated = await _gated(client)
     listed = {tool.name for tool in await client.list_tools()}
     arguments = _arguments(paths)
     assert listed == set(arguments), listed ^ set(arguments)
@@ -510,7 +555,8 @@ async def _sweep(client: Client[Any], paths: dict[str, str]) -> dict[str, str]:
         await _pace()
         try:
             result = await asyncio.wait_for(
-                client.call_tool(name, args, raise_on_error=False), CALL_TIMEOUT
+                _call(client, gated, name, args, actor, raise_on_error=False),
+                CALL_TIMEOUT,
             )
         except Exception as exc:  # recorded, then compared
             result = exc
@@ -542,12 +588,12 @@ _EXPECT_STDOUT = {
 }
 
 
-async def _refusals(client: Client[Any]) -> dict[str, str]:
-    unknown_remote = await client.call_tool(
-        "tm_remote_run_command", {"host": "nosuch", "cmd": "echo ok"}
-    )
-    unknown_inventory = await client.call_tool(
-        "tm_inventory_run_command", {"host": "nosuch", "cmd": "echo ok"}
+async def _refusals(client: Client[Any], actor: str = ACTOR) -> dict[str, str]:
+    gated = await _gated(client)
+    unknown = {"host": "nosuch", "cmd": "echo ok"}
+    unknown_remote = await _call(client, gated, "tm_remote_run_command", unknown, actor)
+    unknown_inventory = await _call(
+        client, gated, "tm_inventory_run_command", unknown, actor
     )
     return {
         "remote": unknown_remote.structured_content["message"],
@@ -596,12 +642,12 @@ async def test_stdio_serves_every_tool(world: _World) -> None:
     paths = world.client_home("stdio")
     transport = StdioTransport(
         command=_executable(),
-        args=["--transport", "stdio"],
+        args=_launch("--transport", "stdio"),
         env=_server_env(paths),
     )
     async with Client(transport, timeout=CALL_TIMEOUT) as client:
         outcomes = await _sweep(client, paths)
-        assert await _refusals(client) == _UNKNOWN
+        assert await _refusals(client, ACTOR) == _UNKNOWN
     _record("stdio", outcomes)
     _assert_core_success(outcomes)
 
@@ -629,7 +675,7 @@ async def test_http_without_auth_serves_every_tool_identically(world: _World) ->
         transport = StreamableHttpTransport(server.url)
         async with Client(transport, timeout=CALL_TIMEOUT) as client:
             outcomes = await _sweep(client, paths)
-            assert await _refusals(client) == _UNKNOWN
+            assert await _refusals(client, ACTOR) == _UNKNOWN
     finally:
         stderr = server.stop()
     assert "auth type none" in stderr
@@ -668,8 +714,8 @@ async def test_http_with_jwt_serves_every_tool_identically(world: _World) -> Non
     try:
         transport = StreamableHttpTransport(server.url, auth=world.token())
         async with Client(transport, timeout=CALL_TIMEOUT) as client:
-            outcomes = await _sweep(client, paths)
-            assert await _refusals(client) == _UNKNOWN
+            outcomes = await _sweep(client, paths, JWT_ACTOR)
+            assert await _refusals(client, JWT_ACTOR) == _UNKNOWN
     finally:
         server.stop()
     _record("http-jwt", outcomes)
@@ -697,8 +743,11 @@ async def test_jwt_refusals_name_their_cause(world: _World) -> None:
         # A tenantless service-principal token resolves to its issuer's tenant.
         tenantless = StreamableHttpTransport(server.url, auth=world.token(tenant=False))
         async with Client(tenantless, timeout=CALL_TIMEOUT) as client:
+            run = {"host": ALIAS, "cmd": "echo ok"}
             ran = await client.call_tool(
-                "tm_remote_run_command", {"host": ALIAS, "cmd": "echo ok"}
+                "tm_remote_run_command",
+                run,
+                meta=_approved("tm_remote_run_command", run, JWT_ACTOR),
             )
             assert ran.structured_content["stdout"].strip() == "ok"
 
@@ -709,11 +758,16 @@ async def test_jwt_refusals_name_their_cause(world: _World) -> None:
         async with Client(other, timeout=CALL_TIMEOUT) as client:
             listed = await client.call_tool("tm_hosts_list_hosts", {})
             assert listed.structured_content in ({}, {"result": {}})
+            run = {"host": ALIAS, "cmd": "echo ok"}
             remote = await client.call_tool(
-                "tm_remote_run_command", {"host": ALIAS, "cmd": "echo ok"}
+                "tm_remote_run_command",
+                run,
+                meta=_approved("tm_remote_run_command", run, UNENTITLED_ACTOR),
             )
             inventory = await client.call_tool(
-                "tm_inventory_run_command", {"host": ALIAS, "cmd": "echo ok"}
+                "tm_inventory_run_command",
+                run,
+                meta=_approved("tm_inventory_run_command", run, UNENTITLED_ACTOR),
             )
     finally:
         server.stop()
@@ -727,7 +781,12 @@ async def test_jwt_refusals_name_their_cause(world: _World) -> None:
 # ------------------------------------------------- destructive confirmation (R005.3)
 # The SDK admits a destructive tool only with an approval reference; the
 # connector's own confirm=true flow then runs behind that gate.
-_APPROVED = {"arbora/approval_ref": "approval-test"}
+def _approved(
+    tool: str, arguments: dict[str, Any], actor: str = ACTOR
+) -> dict[str, str]:
+    """The owner approval for exactly this call, issued by the SDK's test verifier."""
+    with installed_approval_verifier(_KEY) as verifier:
+        return {"arbora/approval_ref": verifier.issue(tool, arguments, caller=actor)}
 
 
 async def _accept(message: str, response_type: Any, params: Any, context: Any) -> Any:
@@ -737,6 +796,7 @@ async def _accept(message: str, response_type: Any, params: Any, context: Any) -
 async def _destructive_flow(
     open_client: Any, alias: str, *, elicits: bool, label: str
 ) -> None:
+    actor = JWT_ACTOR if label == "jwt" else ACTOR
     """remove_host over a real transport: refused cleanly, then confirmed.
 
     A client that cannot elicit gets a named, non-error refusal and the host
@@ -761,12 +821,17 @@ async def _destructive_flow(
 
         assert await present()
         await _pace()
+        # without the owner approval the SDK refuses before the connector runs
+        with pytest.raises(Exception, match="approval_required"):
+            await client.call_tool("tm_hosts_remove_host", {"alias": alias})
+        assert await present(), "an unapproved call must not remove"
+        await _pace()
         if elicits:
             removed = await client.call_tool(
                 "tm_hosts_remove_host",
                 {"alias": alias},
                 raise_on_error=False,
-                meta=_APPROVED,
+                meta=_approved("tm_hosts_remove_host", {"alias": alias}, actor),
             )
             assert not removed.is_error, f"{label}: {removed.content}"
             assert not await present()
@@ -775,7 +840,7 @@ async def _destructive_flow(
             "tm_hosts_remove_host",
             {"alias": alias},
             raise_on_error=False,
-            meta=_APPROVED,
+            meta=_approved("tm_hosts_remove_host", {"alias": alias}, actor),
         )
         assert not refused.is_error, f"{label}: {refused.content}"
         assert refused.structured_content["cancelled"] is True
@@ -786,7 +851,7 @@ async def _destructive_flow(
             "tm_hosts_remove_host",
             {"alias": alias, "confirm": True},
             raise_on_error=False,
-            meta=_APPROVED,
+            meta=_approved("tm_hosts_remove_host", {"alias": alias}, actor),
         )
         assert not confirmed_call.is_error, f"{label}: {confirmed_call.content}"
         assert not await present()
@@ -795,12 +860,15 @@ async def _destructive_flow(
 @pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R005.3")
 @pytest.mark.timeout(300)
 @pytest.mark.parametrize("elicits", [False, True])
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R010")
 async def test_stdio_no_auth_destructive_call(world: _World, elicits: bool) -> None:
     paths = world.client_home(f"stdio-destructive-{elicits}")
 
     def open_client(**kwargs: Any) -> Client[Any]:
         transport = StdioTransport(
-            command=_executable(), args=["--transport", "stdio"], env=_server_env(paths)
+            command=_executable(),
+            args=_launch("--transport", "stdio"),
+            env=_server_env(paths),
         )
         return Client(transport, **kwargs)
 
@@ -810,6 +878,7 @@ async def test_stdio_no_auth_destructive_call(world: _World, elicits: bool) -> N
 @pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R005.3")
 @pytest.mark.timeout(300)
 @pytest.mark.parametrize("elicits", [False, True])
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R010")
 async def test_http_no_auth_localhost_destructive_call(
     world: _World, elicits: bool
 ) -> None:
@@ -842,6 +911,7 @@ async def test_http_no_auth_localhost_destructive_call(
 @pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R005.3")
 @pytest.mark.timeout(300)
 @pytest.mark.parametrize("elicits", [False, True])
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R010")
 async def test_http_jwt_destructive_call(world: _World, elicits: bool) -> None:
     paths = world.client_home(f"jwt-destructive-{elicits}")
     port = _free_port()
@@ -860,19 +930,24 @@ async def test_http_jwt_destructive_call(world: _World, elicits: bool) -> None:
 
 @pytest.mark.spec("CONN-TUNNEL-MANAGER-SDK-R005.3")
 @pytest.mark.timeout(300)
+@pytest.mark.spec("CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT-R010")
 async def test_stdio_operation_cancel_is_refused_then_confirmed(
     world: _World,
 ) -> None:
     paths = world.client_home("stdio-cancel")
     transport = StdioTransport(
-        command=_executable(), args=["--transport", "stdio"], env=_server_env(paths)
+        command=_executable(),
+        args=_launch("--transport", "stdio"),
+        env=_server_env(paths),
     )
     async with Client(transport, timeout=CALL_TIMEOUT) as client:
+        with pytest.raises(Exception, match="approval_required"):
+            await client.call_tool("tm_operation_cancel", {"operation_id": "none"})
         refused = await client.call_tool(
             "tm_operation_cancel",
             {"operation_id": "none"},
             raise_on_error=False,
-            meta=_APPROVED,
+            meta=_approved("tm_operation_cancel", {"operation_id": "none"}),
         )
         assert not refused.is_error
         assert refused.structured_content["status"] == "cancelled"
@@ -882,7 +957,7 @@ async def test_stdio_operation_cancel_is_refused_then_confirmed(
             "tm_operation_cancel",
             {"operation_id": "none", "confirm": True},
             raise_on_error=False,
-            meta=_APPROVED,
+            meta=_approved("tm_operation_cancel", {"operation_id": "none"}),
         )
         assert not confirmed_call.is_error
         assert confirmed_call.structured_content.get("status") != "cancelled"
