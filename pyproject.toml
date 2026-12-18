@@ -72,6 +72,25 @@ override-dependencies = [
     "fastmcp-slim[client,server]>=4.1.2",
 ]
 
+[tool.pipelines]
+# Tool names the connector no longer serves; each points to its successor:
+#   tunnel_manager_add_host -> tm_hosts_add_host
+#   tunnel_manager_get_host -> tm_hosts_get_host
+#   tunnel_manager_list_hosts -> tm_hosts_list_hosts
+#   tunnel_manager_load_inventory -> tm_hosts_load_inventory
+#   tunnel_manager_remove_host -> tm_hosts_remove_host
+#   tunnel_manager_save_inventory -> tm_hosts_save_inventory
+#   tunnel_ingest_hosts -> tm_hosts_ingest_hosts
+retired-tools = [
+  "tunnel_manager_add_host",
+  "tunnel_manager_get_host",
+  "tunnel_manager_list_hosts",
+  "tunnel_manager_load_inventory",
+  "tunnel_manager_remove_host",
+  "tunnel_manager_save_inventory",
+  "tunnel_ingest_hosts",
+]
+
 [tool.pipelines_hooks.ste]
 exempt = ["specs/*", "specs/**/*"]
 

@@ -134,6 +134,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Breaking: 7 tools of the previous release are no longer served (the host alias, pin and ingest tools are served in the tm_hosts_* scheme). They are listed under `[tool.pipelines] retired-tools` with their successors.
+
 ### Fixed
 - `remove_host` now prunes removed aliases from the Ansible-format inventory.
   `save_inventory()` merged `self.hosts` into the existing
