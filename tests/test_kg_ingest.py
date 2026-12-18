@@ -88,8 +88,10 @@ async def test_ingest_hosts_maps_host_group_and_key(ingest):
         group="example-fleet",
         ingest=service,
     )
-    # 3 nodes: group + host + key; 2 edges: inGroup + usesKey
-    assert res == {"nodes": 3, "edges": 2}
+    # 3 nodes: group + host + key; 4 edges: inGroup + usesKey + two observes links to
+    # machine-key anchors (the alias and the differing hostname; MEDULLA-MACHINE-R004.3,
+    # derived by the engine wheel since MEDULLA-MACHINE-R007)
+    assert res == {"nodes": 3, "edges": 4}
     request = transport.requests[0]
     by_id = _by_id(request)
     host = by_id["tunnel:host:app-node"]
@@ -132,8 +134,9 @@ async def test_ingest_hosts_dedups_shared_key(ingest):
         group="g",
         ingest=service,
     )
-    # group + 2 hosts + 1 shared key = 4 nodes; 2 inGroup + 2 usesKey = 4 edges
-    assert res == {"nodes": 4, "edges": 4}
+    # group + 2 hosts + 1 shared key = 4 nodes; 2 inGroup + 2 usesKey + 4 observes
+    # (alias and hostname per host, MEDULLA-MACHINE-R004.3) = 8 edges
+    assert res == {"nodes": 4, "edges": 8}
     assert "tunnel:sshkey:/k" in _by_id(transport.requests[0])
 
 
@@ -142,7 +145,9 @@ async def test_ingest_hosts_accepts_host_config_model_dump(ingest):
     res = await ingest_hosts(
         {"x": HostConfig(hostname="h", user="u", port=2222)}, ingest=service
     )
-    assert res == {"nodes": 1, "edges": 0}
+    # one host node; two observes links (alias "x" and hostname "h") to machine-key
+    # anchors (MEDULLA-MACHINE-R004.3)
+    assert res == {"nodes": 1, "edges": 2}
     assert _by_id(transport.requests[0])["tunnel:host:x"].payload["sshPort"] == 2222
 
 
