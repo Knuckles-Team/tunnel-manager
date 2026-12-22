@@ -47,3 +47,4 @@ Read `AGENTS.md` and the [constitution](../.specify/memory/constitution.md). Pro
 - [`CONN-TUNNEL-MANAGER-INVENTORY`](inventory-authority/spec.md) — One operator inventory authority
 - [`CONN-TUNNEL-MANAGER-SDK`](sdk/spec.md) — Shared SDK capabilities in tunnel-manager
 - [`CONN-TUNNEL-MANAGER-CONNECTOR-CONTENT`](connector-content/spec.md) — The connector serves its packaged content.
+- [`CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT`](device-deployment/spec.md) — Device profile, deploy and on-device measurement
