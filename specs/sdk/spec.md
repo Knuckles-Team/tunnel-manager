@@ -19,6 +19,16 @@ Part: conn.infra.tunnel-manager — tunnel-manager
 
 Code: ../../tunnel_manager/__init__.py
 
+## Overlap check
+
+No other fleet connector owns SSH reach and the host inventory:
+
+- `systems-manager` manages the software of the machine it runs on. It opens no
+  SSH session and holds no host inventory.
+- `container-manager-mcp` drives container engines and `ansible-tower-mcp`
+  drives an automation controller through their APIs. Neither runs an ad hoc
+  command or file transfer on a host over SSH.
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Secret references resolve through the SDK (Priority: P1)

@@ -20,6 +20,7 @@ from pathlib import Path
 import paramiko
 import yaml
 from scion_sdk.config import setting
+from scion_sdk.mcp.destructive import destructive_operation
 
 from .connection_security import (
     ConnectionPolicyError,
@@ -783,6 +784,10 @@ class HostManager:
             self.hosts = {}
             self._inventory_load_failed = True
 
+    #: Reads the inventory file and changes nothing on disk, so it is served as a read.
+    load_inventory.__http_method__ = "GET"
+
+    @destructive_operation
     def save_inventory(self):
         try:
             if self._inventory_load_failed:
@@ -830,6 +835,7 @@ class HostManager:
 
         _atomic_private_yaml(self.config_file, existing_raw)
 
+    @destructive_operation
     def add_host(
         self,
         alias: str,
@@ -878,6 +884,7 @@ class HostManager:
             raise
         self.logger.info("Added inventory host")
 
+    @destructive_operation
     def remove_host(self, alias: str):
         if alias in self.hosts:
             previous = self.hosts.pop(alias)
@@ -890,6 +897,7 @@ class HostManager:
         else:
             self.logger.warning("Inventory host was not found")
 
+    @destructive_operation
     def update_host_identity(self, alias: str, identity_file: str) -> None:
         """Point an alias's identity at its rotated key (R007).
 

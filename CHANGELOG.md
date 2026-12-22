@@ -5,6 +5,14 @@ All notable changes to `tunnel-manager` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Every tool that runs a command, writes a file, or changes a key, a host, the
+  inventory or an operation record is now served destructive, asks for
+  confirmation, and needs a gateway's approval. Before, commands and file
+  transfers were served as non-destructive and ran without asking.
+
 ## [3.5.3] - 2026-12-03
 
 ### Changed

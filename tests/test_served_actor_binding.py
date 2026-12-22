@@ -28,6 +28,8 @@ from scion_sdk.identity import ANONYMOUS_ACTOR, ActorContext, ActorType, use_act
 from tunnel_manager.mcp_server import _tm_remote_run_command, host_manager
 from tunnel_manager.remote_execution import HostInventory, RemoteTargetError
 
+#: The request metadata the gateway sends for a call a person approved.
+APPROVED = {"arbora/approval_ref": "approval-test"}
 ALIASES = ("prod-a", "prod-b", "lab", "edge")
 ISSUER = "https://idp.example.invalid/realms/demo"
 AUDIENCE = "tunnel-manager-hosts"
@@ -94,7 +96,9 @@ async def test_no_auth_http_lists_every_alias_and_runs_on_one() -> None:
             listed = await client.call_tool("tunnel_manager_list_hosts", {})
             assert set(listed.data) == set(ALIASES)
             ran = await client.call_tool(
-                "tm_remote_run_command", {"host": "lab", "cmd": "uptime"}
+                "tm_remote_run_command",
+                {"host": "lab", "cmd": "uptime", "confirm": True},
+                meta=APPROVED,
             )
     assert ran.structured_content["status_code"] == 200
     assert ran.structured_content["stdout"] == "up 3 days"

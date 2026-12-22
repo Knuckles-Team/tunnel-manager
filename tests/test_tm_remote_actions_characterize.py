@@ -61,7 +61,9 @@ DEFAULT_KWARGS = dict(
     rcfg="/fake/.ssh/config",
     known_hosts="/fake/.ssh/known_hosts",
     timeout=60,
-    confirm=False,
+    # The destructive tools ask first (R005.4); these tests pin what a
+    # confirmed call does.
+    confirm=True,
     ctx=None,
 )
 
@@ -395,11 +397,11 @@ class TestRemoveHostKey:
                 return_value="Removed managed-host key",
             ) as remove,
             patch(
-                "tunnel_manager.mcp_server.ctx_confirm_destructive",
+                "scion_sdk.mcp.destructive.ctx_confirm_destructive",
                 new=AsyncMock(return_value=True),
             ),
         ):
-            result = await _call(fn, action="remove_host_key")
+            result = await _call(fn, action="remove_host_key", confirm=False)
 
         assert result["status_code"] == 200
         remove.assert_called_once()
@@ -408,13 +410,15 @@ class TestRemoveHostKey:
     async def test_cancelled_by_confirm(self):
         fn = _capture_tm_remote()
         with patch(
-            "tunnel_manager.mcp_server.ctx_confirm_destructive",
+            "scion_sdk.mcp.destructive.ctx_confirm_destructive",
             new=AsyncMock(return_value=False),
         ):
-            result = await _call(fn, action="remove_host_key")
+            result = await _call(fn, action="remove_host_key", confirm=False)
         assert result == {
             "status": "cancelled",
             "message": "Not confirmed: pass confirm=true or confirm when asked",
+            "cancelled": True,
+            "operation": "tm_remote_remove_host_key",
         }
 
     @pytest.mark.asyncio

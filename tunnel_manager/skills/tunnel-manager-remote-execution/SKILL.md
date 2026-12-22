@@ -22,6 +22,7 @@ description: >-
 
 ## Rules
 
+- A command, a file transfer and a group run need `confirm=true` (or an accepted confirmation prompt), and a gateway also asks a person to approve them. Only the `preview=true` form of `tm_inventory_run_command` needs no confirmation.
 - Address hosts by inventory alias. An unknown alias is refused.
 - Credentials are secret references (`password_ref`), never literals.
 - Track a long fan-out with the operation tools in `tunnel-manager-operations`.
