@@ -71,6 +71,7 @@ jobs:
       DOCKER_REPOSITORY: ${{ secrets.DOCKER_REPOSITORY }}
       org_site_app_id: ${{ secrets.org_site_app_id }}
       org_site_app_private_key: ${{ secrets.org_site_app_private_key }}
+      PROHIBITED_IDENTITY_CATALOG: ${{ secrets.PROHIBITED_IDENTITY_CATALOG }}
 
   # Windows portability (CONN-TUNNEL-MANAGER-SDK-R006): the whole suite on Windows,
   # aggregated by `CI required` so the one required check covers it.
