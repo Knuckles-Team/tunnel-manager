@@ -71,3 +71,40 @@ In scope: the profile probe, deploy, measure and rollback. Out of scope: the app
 | FR-001 | `CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R001` | [plan.md](plan.md) | T-001 | [test-spec.md](test-spec.md) |
 | FR-002 | `CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R002`, `CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R004` | [plan.md](plan.md) | T-002 | [test-spec.md](test-spec.md) |
 | FR-003 | `CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R003` | [plan.md](plan.md) | T-003 | [test-spec.md](test-spec.md) |
+
+## Overlap check
+
+No other fleet connector reaches a device over SSH to profile, deploy to,
+measure or roll back it:
+
+- `systems-manager` reads and manages the machine it runs on. It opens no SSH
+  session to another device.
+- `container-manager-mcp` deploys container images through a container engine,
+  not an artifact file with a digest match on a bare device.
+- `data-science-mcp` trains and exports a network. It does not put it on a device.
+
+## Cross-connector use cases
+
+A probed device is the same machine as the SSH inventory host, so its facts join
+other connectors' facts through the machine key that the inventory emits.
+
+### CQ-1 Which exported networks fit a device that systems-manager also reports hardware for?
+
+- Join keys: machine key of kind host; the artifact digest of the network that data-science-mcp exports
+- OWL: Host observes core:Machine; the deployed artifact is named by its digest
+- SHACL: a deployment names exactly one host and one artifact digest
+- UQL: SELECT ?h ?m WHERE { ?h a :Host ; core:observes ?m }
+
+### CQ-2 Which hosts that container-manager-mcp schedules containers on have a measured deployment, and which systems-manager inspects have none?
+
+- Join keys: machine key of kind host from the host name that both connectors report
+- OWL: Host observes core:Machine; a measurement refers to its host and device profile digest
+- SHACL: a measurement carries its device profile digest
+- UQL: SELECT ?h WHERE { ?h a :Host ; core:observes ?m }
+
+### CQ-3 Which devices that fan-manager controls and that systems-manager reports hardware for can be reached to measure a deployed network?
+
+- Join keys: machine key of kind host from the host name; the managed host name of fan-manager
+- OWL: Host observes core:Machine; a measurement refers to its host
+- SHACL: every host carries one observes relationship per usable alias or host name
+- UQL: SELECT ?h ?m WHERE { ?h a :Host ; core:observes ?m }
