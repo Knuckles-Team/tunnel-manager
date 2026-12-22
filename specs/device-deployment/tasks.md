@@ -10,3 +10,4 @@ Each task line reads `- [ ] T001 [P] [US1] <ID>-R012.4 description`. Tasks run p
 - [ ] T002 [US1] CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R002 A tool deploys an artifact only after an approval and keeps the previous version
 - [ ] T003 [US1] CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R003 A tool measures latency, memory and power on the device
 - [ ] T004 [US1] CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R004 A tool rolls the device back to the previous version
+- [ ] T005 [US1] CONN-TUNNEL-MANAGER-DEVICE-DEPLOYMENT-R005 A tool reports when the device differs from a stored profile
