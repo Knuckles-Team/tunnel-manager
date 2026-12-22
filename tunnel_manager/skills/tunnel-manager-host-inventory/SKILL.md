@@ -18,7 +18,7 @@ Hosts are addressed by alias. The inventory file is declared by `TUNNEL_INVENTOR
 
 1. `tunnel_manager_load_inventory` reloads the file from disk.
 2. `tunnel_manager_add_host` (`alias`, `hostname`, `user`, optional `port`, `identity_file`, `password_ref`, `known_hosts_file`, `proxy_command`, `jump_host`). Use `password_ref`, a secret reference; never a literal password.
-3. `tunnel_manager_remove_host` (`alias`) needs `confirm=true`.
+3. `tunnel_manager_remove_host` (`alias`) removes it. Add, remove, save and identity updates each need `confirm=true`.
 4. `tunnel_manager_save_inventory` writes the file. If the inventory is read-only the add, remove and save refuse; report the refusal, do not retry.
 5. `tunnel_manager_list_hosts` again to prove the change.
 

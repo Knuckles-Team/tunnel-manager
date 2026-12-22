@@ -48,6 +48,7 @@ from tunnel_manager.connection_security import (
     validate_secret_ref,
     validate_timeout,
 )
+from tunnel_manager.effects import confirmed_destructive, declare_served_methods
 from tunnel_manager.models import HostConfig
 from tunnel_manager.operation_manager import operation_manager
 from tunnel_manager.routed import call_routed
@@ -1562,11 +1563,12 @@ def register_remote_tools(mcp: FastMCP):
         annotations={
             "title": "Run Command",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_remote_run_command(
         host: str = Field(
             default=setting("TUNNEL_REMOTE_HOST", ""),
@@ -1664,11 +1666,12 @@ def register_remote_tools(mcp: FastMCP):
         annotations={
             "title": "Send File",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_remote_send_file(
         host: str = Field(
             default=setting("TUNNEL_REMOTE_HOST", ""),
@@ -1766,11 +1769,12 @@ def register_remote_tools(mcp: FastMCP):
         annotations={
             "title": "Receive File",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_remote_receive_file(
         host: str = Field(
             default=setting("TUNNEL_REMOTE_HOST", ""),
@@ -2072,11 +2076,12 @@ def register_remote_tools(mcp: FastMCP):
         annotations={
             "title": "Setup Passwordless",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_remote_setup_passwordless(
         host: str = Field(
             default=setting("TUNNEL_REMOTE_HOST", ""),
@@ -2174,11 +2179,12 @@ def register_remote_tools(mcp: FastMCP):
         annotations={
             "title": "Copy Ssh Config",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_remote_copy_ssh_config(
         host: str = Field(
             default=setting("TUNNEL_REMOTE_HOST", ""),
@@ -2281,6 +2287,7 @@ def register_remote_tools(mcp: FastMCP):
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_remote_rotate_key(
         host: str = Field(
             default=setting("TUNNEL_REMOTE_HOST", ""),
@@ -2383,6 +2390,7 @@ def register_remote_tools(mcp: FastMCP):
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_remote_remove_host_key(
         host: str = Field(
             default=setting("TUNNEL_REMOTE_HOST", ""),
@@ -3594,11 +3602,12 @@ def register_inventory_tools(mcp: FastMCP):
         annotations={
             "title": "Configure Key Auth",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_inventory_configure_key_auth(
         inventory: str = Field(
             default=setting("TUNNEL_INVENTORY", _DEFAULT_INVENTORY_PATH),
@@ -3667,6 +3676,10 @@ def register_inventory_tools(mcp: FastMCP):
             default="", description="Local dir prefix (receive_file)."
         ),
         timeout: int = Field(default=60, description="Command timeout in seconds."),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
+        ),
         ctx: Context = Field(description="MCP context.", default=""),
     ) -> dict:
         """Configure key auth (one operation of tm_inventory)."""
@@ -3701,11 +3714,12 @@ def register_inventory_tools(mcp: FastMCP):
         annotations={
             "title": "Mesh Bootstrap",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_inventory_mesh_bootstrap(
         inventory: str = Field(
             default=setting("TUNNEL_INVENTORY", _DEFAULT_INVENTORY_PATH),
@@ -3774,6 +3788,10 @@ def register_inventory_tools(mcp: FastMCP):
             default="", description="Local dir prefix (receive_file)."
         ),
         timeout: int = Field(default=60, description="Command timeout in seconds."),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
+        ),
         ctx: Context = Field(description="MCP context.", default=""),
     ) -> dict:
         """Mesh bootstrap (one operation of tm_inventory)."""
@@ -3808,11 +3826,12 @@ def register_inventory_tools(mcp: FastMCP):
         annotations={
             "title": "Run Command",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_inventory_run_command(
         inventory: str = Field(
             default=setting("TUNNEL_INVENTORY", _DEFAULT_INVENTORY_PATH),
@@ -3881,6 +3900,10 @@ def register_inventory_tools(mcp: FastMCP):
             default="", description="Local dir prefix (receive_file)."
         ),
         timeout: int = Field(default=60, description="Command timeout in seconds."),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
+        ),
         ctx: Context = Field(description="MCP context.", default=""),
     ) -> dict:
         """Run command (one operation of tm_inventory)."""
@@ -3915,11 +3938,12 @@ def register_inventory_tools(mcp: FastMCP):
         annotations={
             "title": "Copy Ssh Config",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_inventory_copy_ssh_config(
         inventory: str = Field(
             default=setting("TUNNEL_INVENTORY", _DEFAULT_INVENTORY_PATH),
@@ -3988,6 +4012,10 @@ def register_inventory_tools(mcp: FastMCP):
             default="", description="Local dir prefix (receive_file)."
         ),
         timeout: int = Field(default=60, description="Command timeout in seconds."),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
+        ),
         ctx: Context = Field(description="MCP context.", default=""),
     ) -> dict:
         """Copy ssh config (one operation of tm_inventory)."""
@@ -4027,6 +4055,7 @@ def register_inventory_tools(mcp: FastMCP):
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_inventory_rotate_key(
         inventory: str = Field(
             default=setting("TUNNEL_INVENTORY", _DEFAULT_INVENTORY_PATH),
@@ -4095,6 +4124,10 @@ def register_inventory_tools(mcp: FastMCP):
             default="", description="Local dir prefix (receive_file)."
         ),
         timeout: int = Field(default=60, description="Command timeout in seconds."),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
+        ),
         ctx: Context = Field(description="MCP context.", default=""),
     ) -> dict:
         """Rotate key (one operation of tm_inventory)."""
@@ -4129,11 +4162,12 @@ def register_inventory_tools(mcp: FastMCP):
         annotations={
             "title": "Send File",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_inventory_send_file(
         inventory: str = Field(
             default=setting("TUNNEL_INVENTORY", _DEFAULT_INVENTORY_PATH),
@@ -4202,6 +4236,10 @@ def register_inventory_tools(mcp: FastMCP):
             default="", description="Local dir prefix (receive_file)."
         ),
         timeout: int = Field(default=60, description="Command timeout in seconds."),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
+        ),
         ctx: Context = Field(description="MCP context.", default=""),
     ) -> dict:
         """Send file (one operation of tm_inventory)."""
@@ -4236,11 +4274,12 @@ def register_inventory_tools(mcp: FastMCP):
         annotations={
             "title": "Receive File",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_inventory_receive_file(
         inventory: str = Field(
             default=setting("TUNNEL_INVENTORY", _DEFAULT_INVENTORY_PATH),
@@ -4309,6 +4348,10 @@ def register_inventory_tools(mcp: FastMCP):
             default="", description="Local dir prefix (receive_file)."
         ),
         timeout: int = Field(default=60, description="Command timeout in seconds."),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
+        ),
         ctx: Context = Field(description="MCP context.", default=""),
     ) -> dict:
         """Receive file (one operation of tm_inventory)."""
@@ -4355,8 +4398,13 @@ def register_inventory_tools(mcp: FastMCP):
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_pin_host_key(
         alias: str = Field(description="Inventory host alias to pin."),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
+        ),
         ctx: Context = Field(description="MCP context.", default=None),
     ) -> dict:
         """First-contact pin against the operator fingerprint (one host)."""
@@ -4632,11 +4680,12 @@ def register_operations_tools(mcp: FastMCP):
         annotations={
             "title": "Start",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_operation_start(
         operation_id: str = Field(
             default="", description="Operation ID (get_progress/cancel/get_metrics)."
@@ -4735,6 +4784,7 @@ def register_operations_tools(mcp: FastMCP):
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_operation_cancel(
         operation_id: str = Field(
             default="", description="Operation ID (get_progress/cancel/get_metrics)."
@@ -5203,7 +5253,7 @@ def register_system_tools(mcp: FastMCP):
         tags={"system", "granular", "gated", "split-action", "system_intelligence"},
         annotations={
             "title": "Network Topology",
-            "readOnlyHint": False,
+            "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": False,
             "openWorldHint": True,
@@ -5608,11 +5658,12 @@ def register_file_tools(mcp: FastMCP):
         annotations={
             "title": "Recursive Ops",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_file_recursive_ops(
         remote_host: str = Field(default="", description="Remote host."),
         username: str = Field(default="", description="SSH username."),
@@ -5668,6 +5719,10 @@ def register_file_tools(mcp: FastMCP):
         ),
         incremental: bool = Field(
             default=False, description="Incremental backup (backup)."
+        ),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
         ),
         ctx: Context = Field(description="MCP context.", default=None),
     ) -> dict:
@@ -5813,7 +5868,7 @@ def register_file_tools(mcp: FastMCP):
         tags={"advanced_file_operations", "granular", "gated", "split-action", "files"},
         annotations={
             "title": "Watch",
-            "readOnlyHint": False,
+            "readOnlyHint": True,
             "destructiveHint": False,
             "idempotentHint": False,
             "openWorldHint": True,
@@ -6020,11 +6075,12 @@ def register_file_tools(mcp: FastMCP):
         annotations={
             "title": "Backup",
             "readOnlyHint": False,
-            "destructiveHint": False,
+            "destructiveHint": True,
             "idempotentHint": False,
             "openWorldHint": True,
         },
     )
+    @confirmed_destructive
     async def tm_file_backup(
         remote_host: str = Field(default="", description="Remote host."),
         username: str = Field(default="", description="SSH username."),
@@ -6080,6 +6136,10 @@ def register_file_tools(mcp: FastMCP):
         ),
         incremental: bool = Field(
             default=False, description="Incremental backup (backup)."
+        ),
+        confirm: bool = Field(
+            default=False,
+            description="Confirm this destructive call without elicitation.",
         ),
         ctx: Context = Field(description="MCP context.", default=None),
     ) -> dict:
@@ -6468,6 +6528,11 @@ def register_security_tools(mcp: FastMCP):
                 "ctx": ctx,
             },
         )
+
+
+def register_method_declarations(mcp: FastMCP):
+    """Declare the served functions of the destructive host-inventory methods."""
+    declare_served_methods(mcp, HostManager, prefix="tunnel_manager")
 
 
 def register_ingest_tools(mcp: FastMCP):

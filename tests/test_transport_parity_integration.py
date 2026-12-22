@@ -43,6 +43,7 @@ import yaml
 from fastmcp import Client
 from fastmcp.client.transports import StdioTransport, StreamableHttpTransport
 from fastmcp.server.auth.providers.jwt import RSAKeyPair
+from test_effects import DESTRUCTIVE_TOOLS, INVENTORY_WRITES
 
 ISSUER = "https://idp.example.invalid/realms/homelab"
 AUDIENCE = "agent-services"
@@ -508,9 +509,13 @@ async def _sweep(client: Client[Any], paths: dict[str, str]) -> dict[str, str]:
     outcomes: dict[str, str] = {}
     for name, args in arguments.items():
         await _pace()
+        call: dict[str, Any] = {"raise_on_error": False}
+        if name in DESTRUCTIVE_TOOLS | INVENTORY_WRITES:
+            call["meta"] = _APPROVED
+            args = {**args, "confirm": True}
         try:
             result = await asyncio.wait_for(
-                client.call_tool(name, args, raise_on_error=False), CALL_TIMEOUT
+                client.call_tool(name, args, **call), CALL_TIMEOUT
             )
         except Exception as exc:  # recorded, then compared
             result = exc
@@ -544,10 +549,14 @@ _EXPECT_STDOUT = {
 
 async def _refusals(client: Client[Any]) -> dict[str, str]:
     unknown_remote = await client.call_tool(
-        "tm_remote_run_command", {"host": "nosuch", "cmd": "echo ok"}
+        "tm_remote_run_command",
+        {"host": "nosuch", "cmd": "echo ok", "confirm": True},
+        meta=_APPROVED,
     )
     unknown_inventory = await client.call_tool(
-        "tm_inventory_run_command", {"host": "nosuch", "cmd": "echo ok"}
+        "tm_inventory_run_command",
+        {"host": "nosuch", "cmd": "echo ok", "confirm": True},
+        meta=_APPROVED,
     )
     return {
         "remote": unknown_remote.structured_content["message"],
@@ -698,7 +707,9 @@ async def test_jwt_refusals_name_their_cause(world: _World) -> None:
         tenantless = StreamableHttpTransport(server.url, auth=world.token(tenant=False))
         async with Client(tenantless, timeout=CALL_TIMEOUT) as client:
             ran = await client.call_tool(
-                "tm_remote_run_command", {"host": ALIAS, "cmd": "echo ok"}
+                "tm_remote_run_command",
+                {"host": ALIAS, "cmd": "echo ok", "confirm": True},
+                meta=_APPROVED,
             )
             assert ran.structured_content["stdout"].strip() == "ok"
 
@@ -710,10 +721,14 @@ async def test_jwt_refusals_name_their_cause(world: _World) -> None:
             listed = await client.call_tool("tunnel_manager_list_hosts", {})
             assert listed.structured_content in ({}, {"result": {}})
             remote = await client.call_tool(
-                "tm_remote_run_command", {"host": ALIAS, "cmd": "echo ok"}
+                "tm_remote_run_command",
+                {"host": ALIAS, "cmd": "echo ok", "confirm": True},
+                meta=_APPROVED,
             )
             inventory = await client.call_tool(
-                "tm_inventory_run_command", {"host": ALIAS, "cmd": "echo ok"}
+                "tm_inventory_run_command",
+                {"host": ALIAS, "cmd": "echo ok", "confirm": True},
+                meta=_APPROVED,
             )
     finally:
         server.stop()
@@ -750,7 +765,13 @@ async def _destructive_flow(
         await _pace()
         added = await client.call_tool(
             "tunnel_manager_add_host",
-            {"alias": alias, "hostname": "127.0.0.1", "user": "operator"},
+            {
+                "alias": alias,
+                "hostname": "127.0.0.1",
+                "user": "operator",
+                "confirm": True,
+            },
+            meta=_APPROVED,
         )
         assert not added.is_error, f"{label}: {added.content}"
 

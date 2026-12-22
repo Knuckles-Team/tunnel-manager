@@ -119,6 +119,7 @@ from tunnel_manager.mcp_server import (
     register_file_tools,
     register_ingest_tools,
     register_inventory_tools,
+    register_method_declarations,
     register_operations_tools,
     register_remote_tools,
     register_security_tools,
@@ -138,6 +139,8 @@ connector = Connector(
         ("files", "FILETOOL", register_file_tools),
         ("security", "SECURITYTOOL", register_security_tools),
         ("ingest", "INGESTTOOL", register_ingest_tools),
+        # Last: it reads the method tools the SDK registered before these.
+        ("declarations", "DECLARATIONSTOOL", register_method_declarations),
     ),
     action_prefixes={
         "tm_remote": "tm_remote",

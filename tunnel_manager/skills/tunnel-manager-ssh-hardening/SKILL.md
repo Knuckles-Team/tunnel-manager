@@ -21,7 +21,9 @@ description: >-
 - `tm_inventory_mesh_bootstrap` lets the hosts reach each other by key.
 - `tm_inventory_copy_ssh_config` copies the SSH config to each host.
 - `tm_inventory_rotate_key` rotates the key across the group and needs `confirm=true`.
-- Use `preview=true` first and show the host list.
+- Each of these changes hosts and needs `confirm=true`. None of them honors `preview`, so show the group's hosts from `tunnel_manager_list_hosts` first.
+
+`tm_remote_setup_passwordless`, `tm_remote_copy_ssh_config` and `tm_pin_host_key` change a host or a key file and need `confirm=true` too.
 
 ## Audits (read only)
 

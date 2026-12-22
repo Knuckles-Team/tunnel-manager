@@ -58,6 +58,9 @@ DEFAULT_KWARGS = dict(
     rpath="",
     lpath_prefix="",
     timeout=60,
+    # The destructive tools ask first (R005.4); these tests pin what a
+    # confirmed call does.
+    confirm=True,
     ctx=None,
 )
 

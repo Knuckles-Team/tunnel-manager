@@ -13,7 +13,7 @@ description: >-
 
 ## Track an operation
 
-1. `tm_operation_start` (`operation_type`, `total_steps`, `details`) returns an `operation_id`.
+1. `tm_operation_start` (`operation_type`, `total_steps`, `details`, `confirm=true`) records a tracked operation and returns an `operation_id`.
 2. `tm_operation_get_progress` and `tm_operation_get_metrics` (`operation_id`) show state.
 3. `tm_operation_list_sessions` lists tracked operations.
 4. `tm_operation_cancel` (`operation_id`) stops one and needs `confirm=true`.
@@ -26,4 +26,5 @@ All take `remote_host` and an `operation` value that names the variant:
 - `tm_file_diff_compare` (`host1`, `host2`, `file_path`) compares a file across hosts.
 - `tm_file_backup` (`backup_paths`, `backup_dest`, `compression`, `incremental`).
 - `tm_file_watch` (`watch_paths`, `duration`) reports changes for a period.
-- `tm_file_recursive_ops` (`source`, `destination`, `mode`, `owner`, `group`) changes many files; it writes, so confirm first.
+- `tm_file_recursive_ops` (`source`, `destination`, `mode`, `owner`, `group`) changes many files and needs `confirm=true` for every operation, `list` included.
+- `tm_file_backup` writes and removes files on the host and needs `confirm=true`.

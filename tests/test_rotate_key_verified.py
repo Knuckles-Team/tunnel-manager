@@ -201,6 +201,7 @@ async def test_old_key_is_kept_until_the_new_key_logs_in_and_inventory_is_update
             rpath="",
             lpath_prefix="",
             timeout=60,
+            confirm=True,
             ctx=None,
         )
 
